@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.postcodes.io https://archive-api.open-meteo.com; base-uri 'none'; form-action 'none';" />
   <title>UK Degree Days &amp; Gas Estimator</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
       --background: #f8fafc;
@@ -13,6 +13,7 @@
       --border: #e2e8f0;
       --muted-foreground: #64748b;
       --primary: #2563eb;
+      --primary-rgb: 37, 99, 235;
       --primary-foreground: #ffffff;
       --success: #059669;
       --warning: #d97706;
@@ -27,6 +28,7 @@
       --border: #334155;
       --muted-foreground: #94a3b8;
       --primary: #3b82f6;
+      --primary-rgb: 59, 130, 246;
       --primary-foreground: #ffffff;
       --success: #34d399;
       --warning: #fbbf24;
@@ -34,12 +36,139 @@
       --chart-2: #34d399;
       color-scheme: dark;
     }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.5;
+    }
+    h1, h2, p { margin: 0; }
+    button, input, select { font: inherit; color: inherit; }
+    button { border: 0; }
+    table { border-collapse: collapse; }
+
+    /* Layout & Spacing */
+    .m-0 { margin: 0; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .ml-1\.5 { margin-left: 0.375rem; }
+    .p-3\.5 { padding: 0.875rem; }
+    .p-4 { padding: 1rem; }
+    .pb-4 { padding-bottom: 1rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-2\.5 > * + * { margin-top: 0.625rem; }
+    .space-y-3 > * + * { margin-top: 0.75rem; }
+    .space-y-5 > * + * { margin-top: 1.25rem; }
+
+    /* Sizing & Display */
+    .max-w-6xl { max-width: 72rem; }
+    .w-full { width: 100%; }
+    .w-16 { width: 4rem; }
+    .h-72 { height: 18rem; }
+    .h-full { height: 100%; }
+    .block { display: block; }
+    .flex { display: flex; }
+    .flex-1 { flex: 1 1 0%; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .items-end { align-items: flex-end; }
+    .justify-between { justify-content: space-between; }
+    .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-4 { gap: 1rem; }
+    .hidden { display: none !important; }
+    .relative { position: relative; }
+    .absolute { position: absolute; }
+    .z-10 { z-index: 10; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-x-auto { overflow-x: auto; }
+    .pointer-events-none { pointer-events: none; }
+
+    /* Typography */
+    .antialiased { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .text-\[10px\] { font-size: 10px; line-height: 1.2; }
+    .text-\[11px\] { font-size: 11px; line-height: 1.3; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .uppercase { text-transform: uppercase; }
+    .text-left { text-align: left; }
+    .text-right { text-align: right; }
+
+    /* Colors, Borders & Effects */
+    .bg-\[var\(--background\)\] { background-color: var(--background); }
+    .bg-\[var\(--card\)\] { background-color: var(--card); }
+    .bg-\[var\(--primary\)\] { background-color: var(--primary); }
+    .bg-\[var\(--primary\)\]\/15 { background-color: rgba(var(--primary-rgb), 0.15); }
+    .bg-\[var\(--primary\)\]\/5 { background-color: rgba(var(--primary-rgb), 0.06); }
+    .text-\[var\(--foreground\)\] { color: var(--foreground); }
+    .text-\[var\(--muted-foreground\)\] { color: var(--muted-foreground); }
+    .text-\[var\(--primary\)\] { color: var(--primary); }
+    .text-\[var\(--primary-foreground\)\] { color: var(--primary-foreground); }
+    .text-\[var\(--warning\)\] { color: var(--warning); }
+    .text-\[var\(--success\)\] { color: var(--success); }
+    .accent-\[var\(--primary\)\] { accent-color: var(--primary); }
+    .border { border: 1px solid var(--border); }
+    .border-b { border-bottom: 1px solid var(--border); }
+    .border-t { border-top: 1px solid var(--border); }
+    .border-\[var\(--border\)\] { border-color: var(--border); }
+    .divide-y > * + * { border-top: 1px solid var(--border); }
+    .divide-\[var\(--border\)\] > * + * { border-color: var(--border); }
+    .rounded { border-radius: 0.25rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-full { border-radius: 9999px; }
+    .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15), 0 4px 6px -4px rgba(0, 0, 0, 0.1); }
+    .cursor-pointer { cursor: pointer; }
+    .transition { transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease; }
+    .hover\:bg-\[var\(--background\)\]:hover { background-color: var(--background); }
+    .hover\:bg-\[var\(--background\)\]\/60:hover { background-color: rgba(148, 163, 184, 0.1); }
+    .hover\:opacity-90:hover { opacity: 0.9; }
+    .hover\:text-\[var\(--foreground\)\]:hover { color: var(--foreground); }
+    #chartMetricToggle button { border: 0; }
+
+    /* Responsive Breakpoints */
+    @media (min-width: 640px) {
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:col-span-2 { grid-column: span 2 / span 2; }
+    }
+    @media (min-width: 768px) {
+      .md\:p-6 { padding: 1.5rem; }
+    }
+    @media (min-width: 1024px) {
+      .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
   </style>
   <script>
     (function () {
-      const saved = localStorage.getItem("dd_theme");
+      let saved = null;
+      try { saved = localStorage.getItem("dd_theme"); } catch (_) {}
       const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      document.documentElement.dataset.theme = saved || (prefersDark ? "dark" : "light");
+      document.documentElement.dataset.theme = (saved === "dark" || saved === "light") ? saved : (prefersDark ? "dark" : "light");
     })();
   </script>
 </head>
@@ -351,6 +480,14 @@
       document.getElementById("pollStatus").textContent = "Using built-in UK sample dataset — enter a postcode to fetch live data";
     }
 
+    const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+    function escHtml(str) {
+      return String(str).replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
     async function fetchLiveWeather() {
       const btn = document.getElementById("fetchLiveBtn");
       const status = document.getElementById("pollStatus");
@@ -362,7 +499,7 @@
         status.textContent = "Please enter a UK postcode.";
         return;
       }
-      if (!start || !end || start > end) {
+      if (!ISO_DATE_RE.test(start) || !ISO_DATE_RE.test(end) || start > end) {
         status.textContent = "Invalid poll date range.";
         return;
       }
@@ -379,24 +516,28 @@
         if (pcJson.status !== 200 || !pcJson.result) throw new Error("Invalid UK postcode");
 
         const { latitude, longitude, postcode, admin_district, parish } = pcJson.result;
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+          throw new Error("Invalid coordinates returned for postcode");
+        }
         const placeName = parish || admin_district || postcode;
         status.textContent = `Fetching Open-Meteo archive for ${postcode} (${latitude.toFixed(4)}, ${longitude.toFixed(4)})...`;
 
-        const omUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${latitude}&longitude=${longitude}&start_date=${start}&end_date=${end}&daily=temperature_2m_mean,temperature_2m_min,temperature_2m_max&timezone=Europe/London`;
+        const omUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}&daily=temperature_2m_mean,temperature_2m_min,temperature_2m_max&timezone=Europe/London`;
         const omRes = await fetch(omUrl);
         if (!omRes.ok) throw new Error(`Open-Meteo error (${omRes.status})`);
         const omJson = await omRes.json();
 
         const d = omJson.daily;
-        if (!d || !d.time || !d.time.length) throw new Error("No weather data returned for range");
+        if (!d || !Array.isArray(d.time) || !d.time.length) throw new Error("No weather data returned for range");
 
         const validDays = [];
         for (let i = 0; i < d.time.length; i++) {
-          const tm = d.temperature_2m_mean[i];
-          const mn = d.temperature_2m_min[i];
-          const mx = d.temperature_2m_max[i];
-          if (tm == null || mn == null || mx == null) continue;
+          const tm = d.temperature_2m_mean?.[i];
+          const mn = d.temperature_2m_min?.[i];
+          const mx = d.temperature_2m_max?.[i];
           const iso = d.time[i];
+          if (typeof iso !== "string" || !ISO_DATE_RE.test(iso)) continue;
+          if (!Number.isFinite(tm) || !Number.isFinite(mn) || !Number.isFinite(mx)) continue;
           const [y, m, day] = iso.split("-").map(Number);
           validDays.push({
             iso, y, m: m - 1, d: day,
@@ -591,7 +732,7 @@
         return `
           <tr class="hover:bg-[var(--background)]/60 transition ${c === ref && state.timescale !== "custom" ? "bg-[var(--primary)]/5" : ""}">
             <td class="px-4 py-2.5 font-medium text-[var(--foreground)]">
-              ${c.label} ${c === ref && state.timescale !== "custom" ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)]">BASE</span>' : ""}
+              ${escHtml(c.label)} ${c === ref && state.timescale !== "custom" ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)]">BASE</span>' : ""}
             </td>
             <td class="px-3 py-2.5 text-right font-mono tabular-nums">${c.days}</td>
             <td class="px-3 py-2.5 text-right font-mono tabular-nums">${c.meanTemp.toFixed(2)}</td>
@@ -615,9 +756,9 @@
     function kpiCard(title, value, sub) {
       return `
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
-          <div class="text-xs text-[var(--muted-foreground)]">${title}</div>
-          <div class="text-lg font-semibold font-mono tabular-nums text-[var(--foreground)] mt-1">${value}</div>
-          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${sub}</div>
+          <div class="text-xs text-[var(--muted-foreground)]">${escHtml(title)}</div>
+          <div class="text-lg font-semibold font-mono tabular-nums text-[var(--foreground)] mt-1">${escHtml(value)}</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${escHtml(sub)}</div>
         </div>
       `;
     }
@@ -869,7 +1010,16 @@
         tooltip.classList.add("hidden");
         return;
       }
-      tooltip.innerHTML = `<div class="font-semibold">${hit.title}</div><div>${hit.line1}</div><div class="text-[var(--muted-foreground)]">${hit.line2}</div>`;
+      tooltip.replaceChildren();
+      const tTitle = document.createElement("div");
+      tTitle.className = "font-semibold";
+      tTitle.textContent = hit.title;
+      const tLine1 = document.createElement("div");
+      tLine1.textContent = hit.line1;
+      const tLine2 = document.createElement("div");
+      tLine2.className = "text-[var(--muted-foreground)]";
+      tLine2.textContent = hit.line2;
+      tooltip.append(tTitle, tLine1, tLine2);
       tooltip.style.left = `${Math.min(r.width - 170, Math.max(8, mx + 12))}px`;
       tooltip.style.top = `${Math.max(8, my - 48)}px`;
       tooltip.classList.remove("hidden");
@@ -881,7 +1031,7 @@
       const headers = Object.keys(lastExportRows[0]);
       const csv = [
         headers.join(","),
-        ...lastExportRows.map(r => headers.map(h => `"${r[h]}"`).join(","))
+        ...lastExportRows.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(","))
       ].join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
