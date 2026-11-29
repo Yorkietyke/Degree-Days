@@ -488,7 +488,7 @@
       actuals: {}
     };
 
-    const state = { ...DEFAULT_STATE, actuals: {} };
+    const state = { ...DEFAULT_STATE, actuals: Object.create(null) };
 
     function setDefaultPollEndDate() {
       const dt = new Date(Date.now() - 5 * MS_PER_DAY);
@@ -538,7 +538,7 @@
         if (Number.isFinite(parsed.targetValue) && parsed.targetValue > 0) state.targetValue = parsed.targetValue;
         if (Number.isFinite(parsed.elecPrice) && parsed.elecPrice >= 0) state.elecPrice = parsed.elecPrice;
         if (parsed.actuals && typeof parsed.actuals === "object" && !Array.isArray(parsed.actuals)) {
-          const clean = {};
+          const clean = Object.create(null);
           for (const [k, v] of Object.entries(parsed.actuals)) {
             if (typeof k === "string" && k.length <= 40 && Number.isFinite(v) && v >= 0) clean[k] = v;
           }
@@ -1256,7 +1256,7 @@
 
     document.getElementById("resetSettingsBtn").addEventListener("click", () => {
       try { localStorage.removeItem(SETTINGS_KEY); } catch (_) {}
-      Object.assign(state, { ...DEFAULT_STATE, actuals: {} });
+      Object.assign(state, { ...DEFAULT_STATE, actuals: Object.create(null) });
       syncControlsFromState();
       render();
     });
