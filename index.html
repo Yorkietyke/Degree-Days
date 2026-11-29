@@ -3,8 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.postcodes.io https://archive-api.open-meteo.com; base-uri 'none'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.postcodes.io https://archive-api.open-meteo.com; img-src 'self' data:; base-uri 'none'; form-action 'none';" />
   <title>UK Degree Days &amp; Gas Estimator</title>
+  <meta name="description" content="Calculate UK Heating and Cooling Degree Days (HDD/CDD), estimate weather-adjusted gas bills, compare boilers vs. heat pumps, and track weather-normalised heating efficiency for any UK postcode." />
+  <meta property="og:title" content="UK Degree Days &amp; Gas Estimator" />
+  <meta property="og:description" content="Interactive UK Degree Days (HDD/CDD), gas bill estimator, boiler vs. heat pump comparison, and weather-normalised efficiency tracker." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://yorkietyke.github.io/Degree-Days/" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M16 6a3 3 0 0 0-3 3v9.2a5 5 0 1 0 6 0V9a3 3 0 0 0-3-3zm0 19a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z' fill='%23fff'/%3E%3C/svg%3E" />
   <style>
     :root {
       --background: #f8fafc;
@@ -75,6 +81,7 @@
     .max-w-6xl { max-width: 72rem; }
     .w-full { width: 100%; }
     .w-16 { width: 4rem; }
+    .w-24 { width: 6rem; }
     .h-72 { height: 18rem; }
     .h-full { height: 100%; }
     .block { display: block; }
@@ -87,6 +94,7 @@
     .grid { display: grid; }
     .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
     .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .col-span-2 { grid-column: span 2 / span 2; }
     .gap-2 { gap: 0.5rem; }
     .gap-2\.5 { gap: 0.625rem; }
     .gap-3 { gap: 0.75rem; }
@@ -191,6 +199,9 @@
         </p>
       </div>
       <div class="flex items-center gap-2">
+        <button id="resetSettingsBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+          Reset Settings
+        </button>
         <button id="themeToggleBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--background)] transition cursor-pointer">
           Toggle Theme
         </button>
@@ -336,7 +347,42 @@
             Cooking/Water (kWh/yr)
             <input id="baseOtherKwh" type="number" min="0" step="100" value="2000" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2 py-1.5 text-xs font-mono" />
           </label>
+          <label class="block text-xs text-[var(--muted-foreground)] col-span-2">
+            Standing Charge (p/day)
+            <input id="standingCharge" type="number" min="0" step="0.5" value="31.65" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2 py-1.5 text-xs font-mono" />
+          </label>
         </div>
+      </div>
+    </section>
+
+    <!-- System Efficiency / Heat Pump Comparison -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+          Heating System Comparison (Boiler Upgrade vs. Heat Pump)
+        </div>
+        <span id="systemCompareSummary" class="text-xs font-mono text-[var(--foreground)]"></span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+        <label class="block text-xs text-[var(--muted-foreground)]">
+          Current Boiler Eff. (%)
+          <input id="boilerEff" type="number" min="50" max="100" step="1" value="88" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
+        </label>
+        <label class="block text-xs text-[var(--muted-foreground)]">
+          Compare Target
+          <select id="targetSystem" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs">
+            <option value="heat_pump">Heat Pump (SCOP)</option>
+            <option value="boiler">New Boiler (%)</option>
+          </select>
+        </label>
+        <label class="block text-xs text-[var(--muted-foreground)]">
+          <span id="targetParamLabel">Heat Pump SCOP</span>
+          <input id="targetValue" type="number" min="1" max="100" step="0.1" value="3.5" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
+        </label>
+        <label id="elecPriceWrap" class="block text-xs text-[var(--muted-foreground)]">
+          Electricity Price (p/kWh)
+          <input id="elecPrice" type="number" min="0" step="0.1" value="24.5" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
+        </label>
       </div>
     </section>
 
@@ -350,9 +396,14 @@
           <h2 id="chartTitle" class="text-sm font-semibold text-[var(--foreground)]">Degree Days Comparison</h2>
           <p id="chartSubtitle" class="text-xs text-[var(--muted-foreground)]"></p>
         </div>
-        <div id="chartMetricToggle" class="flex rounded-lg border border-[var(--border)] overflow-hidden text-xs">
-          <button data-metric="dd" class="chart-metric-btn px-3 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Degree Days</button>
-          <button data-metric="gas" class="chart-metric-btn px-3 py-1 bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Est. Gas (kWh)</button>
+        <div class="flex items-center gap-2">
+          <div id="chartMetricToggle" class="flex rounded-lg border border-[var(--border)] overflow-hidden text-xs">
+            <button data-metric="dd" class="chart-metric-btn px-3 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Degree Days</button>
+            <button data-metric="gas" class="chart-metric-btn px-3 py-1 bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Est. Gas (kWh)</button>
+          </div>
+          <button id="exportChartPngBtn" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+            Save PNG
+          </button>
         </div>
       </div>
       <div class="relative w-full h-72">
@@ -363,8 +414,11 @@
 
     <!-- Main Comparison Table -->
     <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-      <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
-        <h2 id="tableTitle" class="text-sm font-semibold text-[var(--foreground)]">Period Breakdown</h2>
+      <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="tableTitle" class="text-sm font-semibold text-[var(--foreground)]">Period Breakdown &amp; Actuals Tracker</h2>
+          <p class="text-[11px] text-[var(--muted-foreground)]">Enter your actual gas usage (kWh) per period to see weather-normalised efficiency</p>
+        </div>
         <span id="intensityBadge" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
       </div>
       <div class="overflow-x-auto">
@@ -378,8 +432,13 @@
     <!-- Monthly Matrix -->
     <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
       <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold text-[var(--foreground)]">Monthly Degree Days Matrix</h2>
-        <span class="text-xs text-[var(--muted-foreground)]">Updates live with Base Temp, Type, Formula &amp; Polled Data</span>
+        <div>
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">Monthly Degree Days Matrix</h2>
+          <span class="text-xs text-[var(--muted-foreground)]">Updates live with Base Temp, Type, Formula &amp; Polled Data</span>
+        </div>
+        <button id="exportMatrixCsvBtn" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+          Export Matrix CSV
+        </button>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-xs text-right">
@@ -402,7 +461,8 @@
     let AVAILABLE_YEARS = [];
     let FULL_YEARS = [];
 
-    const state = {
+    const SETTINGS_KEY = "dd_settings_v1";
+    const DEFAULT_STATE = {
       timescale: "full_years",
       singleMonth: 0,
       startDate: "2026-01-01",
@@ -414,8 +474,92 @@
       baseHeatingKwh: 12000,
       baseOtherKwh: 2000,
       gasPrice: 6.24,
-      chartMetric: "dd"
+      standingCharge: 31.65,
+      boilerEff: 88,
+      targetSystem: "heat_pump",
+      targetValue: 3.5,
+      elecPrice: 24.5,
+      chartMetric: "dd",
+      actuals: {}
     };
+
+    const state = { ...DEFAULT_STATE, actuals: {} };
+
+    function setDefaultPollEndDate() {
+      const dt = new Date(Date.now() - 5 * MS_PER_DAY);
+      const y = dt.getUTCFullYear();
+      const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+      const d = String(dt.getUTCDate()).padStart(2, "0");
+      document.getElementById("pollEndDate").value = `${y}-${m}-${d}`;
+    }
+
+    function saveSettings() {
+      try {
+        const toSave = {
+          baseTemp: state.baseTemp,
+          ddType: state.ddType,
+          ddMethod: state.ddMethod,
+          baseYear: state.baseYear,
+          baseHeatingKwh: state.baseHeatingKwh,
+          baseOtherKwh: state.baseOtherKwh,
+          gasPrice: state.gasPrice,
+          standingCharge: state.standingCharge,
+          boilerEff: state.boilerEff,
+          targetSystem: state.targetSystem,
+          targetValue: state.targetValue,
+          elecPrice: state.elecPrice,
+          actuals: state.actuals
+        };
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(toSave));
+      } catch (_) {}
+    }
+
+    function loadSavedSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return;
+        if (Number.isFinite(parsed.baseTemp)) state.baseTemp = Math.max(5, Math.min(30, parsed.baseTemp));
+        if (parsed.ddType === "hdd" || parsed.ddType === "cdd") state.ddType = parsed.ddType;
+        if (parsed.ddMethod === "mean" || parsed.ddMethod === "midpoint") state.ddMethod = parsed.ddMethod;
+        if (Number.isInteger(parsed.baseYear)) state.baseYear = parsed.baseYear;
+        if (Number.isFinite(parsed.baseHeatingKwh) && parsed.baseHeatingKwh >= 0) state.baseHeatingKwh = parsed.baseHeatingKwh;
+        if (Number.isFinite(parsed.baseOtherKwh) && parsed.baseOtherKwh >= 0) state.baseOtherKwh = parsed.baseOtherKwh;
+        if (Number.isFinite(parsed.gasPrice) && parsed.gasPrice >= 0) state.gasPrice = parsed.gasPrice;
+        if (Number.isFinite(parsed.standingCharge) && parsed.standingCharge >= 0) state.standingCharge = parsed.standingCharge;
+        if (Number.isFinite(parsed.boilerEff)) state.boilerEff = Math.max(50, Math.min(100, parsed.boilerEff));
+        if (parsed.targetSystem === "heat_pump" || parsed.targetSystem === "boiler") state.targetSystem = parsed.targetSystem;
+        if (Number.isFinite(parsed.targetValue) && parsed.targetValue > 0) state.targetValue = parsed.targetValue;
+        if (Number.isFinite(parsed.elecPrice) && parsed.elecPrice >= 0) state.elecPrice = parsed.elecPrice;
+        if (parsed.actuals && typeof parsed.actuals === "object" && !Array.isArray(parsed.actuals)) {
+          const clean = {};
+          for (const [k, v] of Object.entries(parsed.actuals)) {
+            if (typeof k === "string" && k.length <= 40 && Number.isFinite(v) && v >= 0) clean[k] = v;
+          }
+          state.actuals = clean;
+        }
+      } catch (_) {}
+    }
+
+    function syncControlsFromState() {
+      document.getElementById("baseTempSlider").value = Math.max(10, Math.min(22, state.baseTemp));
+      document.getElementById("baseTempInput").value = state.baseTemp;
+      document.getElementById("baseTempReadout").textContent = `${state.baseTemp.toFixed(1)} °C`;
+      document.getElementById("ddType").value = state.ddType;
+      document.getElementById("ddMethod").value = state.ddMethod;
+      document.getElementById("baseHeatingKwh").value = state.baseHeatingKwh;
+      document.getElementById("baseOtherKwh").value = state.baseOtherKwh;
+      document.getElementById("gasPrice").value = state.gasPrice;
+      document.getElementById("standingCharge").value = state.standingCharge;
+      document.getElementById("boilerEff").value = state.boilerEff;
+      document.getElementById("targetSystem").value = state.targetSystem;
+      document.getElementById("targetValue").value = state.targetValue;
+      document.getElementById("elecPrice").value = state.elecPrice;
+      const isHp = state.targetSystem === "heat_pump";
+      document.getElementById("targetParamLabel").textContent = isHp ? "Heat Pump SCOP" : "New Boiler Eff. (%)";
+      document.getElementById("elecPriceWrap").classList.toggle("hidden", !isHp);
+    }
 
     function buildDaysFromTuples(tuples, startUtc) {
       return tuples.map((tuple, idx) => {
@@ -644,7 +788,45 @@
     }
 
     let lastExportRows = [];
+    let lastMatrixRows = [];
+    let lastComputedPeriods = [];
     let chartHits = [];
+
+    function formatActualVsModel(c, actualVal) {
+      if (!Number.isFinite(actualVal) || actualVal <= 0) return { text: "—", cls: "text-[var(--muted-foreground)]", normIntensity: "", diffPct: "" };
+      const diffPct = c.estTotal > 0 ? ((actualVal - c.estTotal) / c.estTotal) * 100 : 0;
+      const actualHeat = Math.max(0, actualVal - c.estBase);
+      const normIntensity = c.dd > 0 ? actualHeat / c.dd : 0;
+      const cls = diffPct < -1 ? "text-[var(--success)] font-medium" : diffPct > 1 ? "text-[var(--warning)] font-medium" : "text-[var(--muted-foreground)]";
+      return {
+        text: `${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}% (${normIntensity.toFixed(2)}/${state.ddType.toUpperCase()})`,
+        cls,
+        normIntensity: normIntensity.toFixed(3),
+        diffPct: diffPct.toFixed(2)
+      };
+    }
+
+    function updateSystemCompare() {
+      const el = document.getElementById("systemCompareSummary");
+      const eff = Math.max(50, Math.min(100, state.boilerEff)) / 100;
+      const usefulHeatKwh = state.baseHeatingKwh * eff;
+      const currentCost = (state.baseHeatingKwh * state.gasPrice) / 100;
+      if (state.targetSystem === "heat_pump") {
+        const scop = Math.max(1, state.targetValue);
+        const hpElecKwh = usefulHeatKwh / scop;
+        const hpCost = (hpElecKwh * state.elecPrice) / 100;
+        const diff = currentCost - hpCost;
+        const label = diff >= 0 ? `Save £${diff.toFixed(0)}/yr` : `+£${Math.abs(diff).toFixed(0)}/yr`;
+        el.textContent = `Base Heating: ${Math.round(state.baseHeatingKwh).toLocaleString()} kWh gas (£${currentCost.toFixed(0)}) → ${Math.round(hpElecKwh).toLocaleString()} kWh elec (£${hpCost.toFixed(0)}) · ${label}`;
+      } else {
+        const targetEff = Math.max(50, Math.min(100, state.targetValue)) / 100;
+        const newGasKwh = usefulHeatKwh / targetEff;
+        const newCost = (newGasKwh * state.gasPrice) / 100;
+        const diff = currentCost - newCost;
+        const label = diff >= 0 ? `Save £${diff.toFixed(0)}/yr` : `+£${Math.abs(diff).toFixed(0)}/yr`;
+        el.textContent = `Base Heating: ${Math.round(state.baseHeatingKwh).toLocaleString()} kWh (£${currentCost.toFixed(0)}) → ${Math.round(newGasKwh).toLocaleString()} kWh (£${newCost.toFixed(0)}) · ${label}`;
+      }
+    }
 
     function render() {
       if (!DAYS.length) return;
@@ -657,24 +839,29 @@
         const estHeat = sum.dd * intensity;
         const estBase = state.baseOtherKwh * (sum.days / 365);
         const estTotal = estHeat + estBase;
-        return { ...p, ...sum, estHeat, estBase, estTotal };
+        const standingCost = (sum.days * state.standingCharge) / 100;
+        const unitCost = (estTotal * state.gasPrice) / 100;
+        const estBill = unitCost + standingCost;
+        return { ...p, ...sum, estHeat, estBase, estTotal, standingCost, unitCost, estBill };
       });
+      lastComputedPeriods = computed;
 
       let ref = computed.find(c => c.isBase) || computed[0];
 
       document.getElementById("intensityBadge").textContent =
         `${state.baseYear} Intensity: ${intensity.toFixed(3)} kWh / ${state.ddType.toUpperCase()}`;
 
+      updateSystemCompare();
+
       // KPI Cards
       const kpiGrid = document.getElementById("kpiGrid");
       if (state.timescale === "custom" || computed.length === 1) {
         const c = computed[0];
-        const costTotal = (c.estTotal * state.gasPrice) / 100;
         kpiGrid.innerHTML = `
           ${kpiCard("Selected Days", `${c.days} days`, `${c.activeDays} ${state.ddType === "hdd" ? "heating" : "cooling"} days`)}
           ${kpiCard(`Total ${state.ddType.toUpperCase()}`, c.dd.toFixed(1), `Mean Temp: ${c.meanTemp.toFixed(2)} °C`)}
           ${kpiCard("Est. Heating Gas", `${Math.round(c.estHeat).toLocaleString()} kWh`, `At ${intensity.toFixed(2)} kWh/${state.ddType.toUpperCase()}`)}
-          ${kpiCard("Est. Total Gas", `${Math.round(c.estTotal).toLocaleString()} kWh`, `≈ £${costTotal.toFixed(2)} at ${state.gasPrice}p/kWh`)}
+          ${kpiCard("Est. Total Bill", `£${c.estBill.toFixed(2)}`, `${Math.round(c.estTotal).toLocaleString()} kWh + £${c.standingCost.toFixed(2)} SC`)}
         `;
       } else {
         const nonBase = computed.filter(c => c !== ref);
@@ -686,8 +873,8 @@
         const latestDiffPct = ref.estHeat > 0 ? (latestDiffKwh / ref.estHeat) * 100 : 0;
 
         kpiGrid.innerHTML = `
-          ${kpiCard(`Base (${ref.label})`, `${ref.dd.toFixed(1)} ${state.ddType.toUpperCase()}`, `${Math.round(ref.estTotal).toLocaleString()} kWh total`)}
-          ${kpiCard(`Peak (${peak.label})`, `${peak.dd.toFixed(1)} ${state.ddType.toUpperCase()}`, `${Math.round(peak.estTotal).toLocaleString()} kWh total`)}
+          ${kpiCard(`Base (${ref.label})`, `${ref.dd.toFixed(1)} ${state.ddType.toUpperCase()}`, `${Math.round(ref.estTotal).toLocaleString()} kWh · £${ref.estBill.toFixed(0)} bill`)}
+          ${kpiCard(`Peak (${peak.label})`, `${peak.dd.toFixed(1)} ${state.ddType.toUpperCase()}`, `${Math.round(peak.estTotal).toLocaleString()} kWh · £${peak.estBill.toFixed(0)} bill`)}
           ${kpiCard(`Latest (${latest.label})`, `${latestDiffKwh >= 0 ? "+" : ""}${Math.round(latestDiffKwh).toLocaleString()} kWh`, `${latestDiffPct >= 0 ? "+" : ""}${latestDiffPct.toFixed(2)}% heating vs base`)}
           ${kpiCard("Net Extra vs Base", `${totalExtraKwh >= 0 ? "+" : ""}${Math.round(totalExtraKwh).toLocaleString()} kWh`, `≈ ${totalExtraCost >= 0 ? "+" : "-"}£${Math.abs(totalExtraCost).toFixed(2)} across ${nonBase.length} periods`)}
         `;
@@ -702,19 +889,25 @@
           <th class="px-3 py-2.5 font-medium text-right">${state.ddType.toUpperCase()}</th>
           <th class="px-3 py-2.5 font-medium text-right">Heating (kWh)</th>
           <th class="px-3 py-2.5 font-medium text-right">Total Gas (kWh)</th>
+          <th class="px-3 py-2.5 font-medium text-right">Est. Bill (£)</th>
           <th class="px-3 py-2.5 font-medium text-right">vs Base (kWh)</th>
-          <th class="px-4 py-2.5 font-medium text-right">vs Base (%)</th>
+          <th class="px-3 py-2.5 font-medium text-right">vs Base (%)</th>
+          <th class="px-3 py-2.5 font-medium text-right">Actual Gas (kWh)</th>
+          <th class="px-4 py-2.5 font-medium text-right">Actual vs Model</th>
         </tr>
       `;
 
       lastExportRows = [];
-      document.getElementById("mainTableBody").innerHTML = computed.map(c => {
+      document.getElementById("mainTableBody").innerHTML = computed.map((c, idx) => {
         const diffKwh = state.timescale === "custom" ? 0 : (c.estHeat - ref.estHeat);
         const diffPct = (state.timescale === "custom" || ref.estHeat === 0) ? 0 : (diffKwh / ref.estHeat) * 100;
         const diffCost = (diffKwh * state.gasPrice) / 100;
         const badgeClass = c === ref && state.timescale !== "custom"
           ? "text-[var(--primary)] font-semibold"
           : diffKwh > 0.5 ? "text-[var(--warning)]" : diffKwh < -0.5 ? "text-[var(--success)]" : "text-[var(--muted-foreground)]";
+
+        const actualVal = state.actuals[c.label];
+        const act = formatActualVsModel(c, actualVal);
 
         lastExportRows.push({
           Period: c.label,
@@ -724,9 +917,14 @@
           HeatingKwh: c.estHeat.toFixed(1),
           BaseloadKwh: c.estBase.toFixed(1),
           TotalGasKwh: c.estTotal.toFixed(1),
+          StandingChargeGBP: c.standingCost.toFixed(2),
+          EstBillGBP: c.estBill.toFixed(2),
           ExtraVsBaseKwh: diffKwh.toFixed(1),
           ExtraVsBasePct: diffPct.toFixed(2),
-          ExtraCostGBP: diffCost.toFixed(2)
+          ExtraCostGBP: diffCost.toFixed(2),
+          ActualGasKwh: Number.isFinite(actualVal) && actualVal > 0 ? actualVal.toFixed(1) : "",
+          ActualVsModelPct: act.diffPct,
+          ActualKwhPerDD: act.normIntensity
         });
 
         return `
@@ -739,12 +937,17 @@
             <td class="px-3 py-2.5 text-right font-mono tabular-nums font-semibold">${c.dd.toFixed(1)}</td>
             <td class="px-3 py-2.5 text-right font-mono tabular-nums">${Math.round(c.estHeat).toLocaleString()}</td>
             <td class="px-3 py-2.5 text-right font-mono tabular-nums">${Math.round(c.estTotal).toLocaleString()}</td>
+            <td class="px-3 py-2.5 text-right font-mono tabular-nums">£${c.estBill.toFixed(0)}</td>
             <td class="px-3 py-2.5 text-right font-mono tabular-nums ${badgeClass}">
               ${state.timescale === "custom" ? "—" : (c === ref ? "0" : `${diffKwh >= 0 ? "+" : ""}${Math.round(diffKwh).toLocaleString()} (£${diffCost >= 0 ? "+" : ""}${diffCost.toFixed(0)})`)}
             </td>
-            <td class="px-4 py-2.5 text-right font-mono tabular-nums ${badgeClass}">
+            <td class="px-3 py-2.5 text-right font-mono tabular-nums ${badgeClass}">
               ${state.timescale === "custom" ? "—" : (c === ref ? "0.00%" : `${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(2)}%`)}
             </td>
+            <td class="px-3 py-1.5 text-right">
+              <input type="number" min="0" step="10" placeholder="—" data-period-idx="${idx}" value="${Number.isFinite(actualVal) && actualVal > 0 ? actualVal : ""}" class="actual-gas-input w-24 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2 py-1 text-xs font-mono text-right" />
+            </td>
+            <td class="px-4 py-2.5 text-right font-mono tabular-nums actual-vs-model-cell ${act.cls}" data-period-idx="${idx}">${escHtml(act.text)}</td>
           </tr>
         `;
       }).join("");
@@ -772,22 +975,33 @@
         </tr>
       `;
       let rowsHtml = "";
+      lastMatrixRows = [];
       const totals = Object.fromEntries(years.map(y => [y, 0]));
       for (let m = 0; m < 12; m++) {
+        const csvRow = { Month: MONTH_NAMES[m] };
         rowsHtml += `<tr class="hover:bg-[var(--background)]/60">
           <td class="px-4 py-1.5 text-left font-medium text-[var(--foreground)]">${MONTH_NAMES[m]}</td>`;
         for (const y of years) {
           const mdays = DAYS.filter(d => d.y === y && d.m === m);
           if (mdays.length === 0) {
+            csvRow[String(y)] = "";
             rowsHtml += `<td class="px-3 py-1.5 font-mono text-[var(--muted-foreground)]">—</td>`;
           } else {
             const val = summarizeDays(mdays).dd;
             totals[y] += val;
+            csvRow[String(y)] = val.toFixed(1);
             rowsHtml += `<td class="px-3 py-1.5 font-mono tabular-nums">${val.toFixed(1)}</td>`;
           }
         }
+        lastMatrixRows.push(csvRow);
         rowsHtml += `</tr>`;
       }
+      const totalCsvRow = { Month: "Total" };
+      for (const y of years) {
+        totalCsvRow[String(y)] = `${totals[y].toFixed(1)}${!FULL_YEARS.includes(y) ? "*" : ""}`;
+      }
+      lastMatrixRows.push(totalCsvRow);
+
       rowsHtml += `<tr class="bg-[var(--background)] font-semibold border-t border-[var(--border)]">
         <td class="px-4 py-2 text-left text-[var(--foreground)]">Total</td>
         ${years.map(y => `<td class="px-3 py-2 font-mono tabular-nums text-[var(--foreground)]">${totals[y].toFixed(1)}${!FULL_YEARS.includes(y) ? "*" : ""}</td>`).join("")}
@@ -975,16 +1189,72 @@
       document.getElementById("baseTempSlider").value = Math.max(10, Math.min(22, num));
       document.getElementById("baseTempInput").value = num;
       document.getElementById("baseTempReadout").textContent = `${num.toFixed(1)} °C`;
+      saveSettings();
       render();
     }
     document.getElementById("baseTempSlider").addEventListener("input", e => syncBaseTemp(e.target.value));
     document.getElementById("baseTempInput").addEventListener("change", e => syncBaseTemp(e.target.value));
-    document.getElementById("ddType").addEventListener("change", e => { state.ddType = e.target.value; render(); });
-    document.getElementById("ddMethod").addEventListener("change", e => { state.ddMethod = e.target.value; render(); });
-    document.getElementById("baseYear").addEventListener("change", e => { state.baseYear = Number(e.target.value); render(); });
-    document.getElementById("baseHeatingKwh").addEventListener("input", e => { state.baseHeatingKwh = Math.max(0, Number(e.target.value) || 0); render(); });
-    document.getElementById("baseOtherKwh").addEventListener("input", e => { state.baseOtherKwh = Math.max(0, Number(e.target.value) || 0); render(); });
-    document.getElementById("gasPrice").addEventListener("input", e => { state.gasPrice = Math.max(0, Number(e.target.value) || 0); render(); });
+    document.getElementById("ddType").addEventListener("change", e => { state.ddType = e.target.value; saveSettings(); render(); });
+    document.getElementById("ddMethod").addEventListener("change", e => { state.ddMethod = e.target.value; saveSettings(); render(); });
+    document.getElementById("baseYear").addEventListener("change", e => { state.baseYear = Number(e.target.value); saveSettings(); render(); });
+    document.getElementById("baseHeatingKwh").addEventListener("input", e => { state.baseHeatingKwh = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
+    document.getElementById("baseOtherKwh").addEventListener("input", e => { state.baseOtherKwh = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
+    document.getElementById("gasPrice").addEventListener("input", e => { state.gasPrice = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
+    document.getElementById("standingCharge").addEventListener("input", e => { state.standingCharge = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
+    document.getElementById("boilerEff").addEventListener("input", e => { state.boilerEff = Math.max(50, Math.min(100, Number(e.target.value) || 88)); saveSettings(); updateSystemCompare(); });
+    document.getElementById("targetSystem").addEventListener("change", e => {
+      state.targetSystem = e.target.value;
+      const isHp = state.targetSystem === "heat_pump";
+      state.targetValue = isHp ? 3.5 : 94;
+      document.getElementById("targetParamLabel").textContent = isHp ? "Heat Pump SCOP" : "New Boiler Eff. (%)";
+      document.getElementById("targetValue").value = state.targetValue;
+      document.getElementById("targetValue").step = isHp ? "0.1" : "1";
+      document.getElementById("elecPriceWrap").classList.toggle("hidden", !isHp);
+      saveSettings();
+      updateSystemCompare();
+    });
+    document.getElementById("targetValue").addEventListener("input", e => {
+      const val = Number(e.target.value);
+      if (Number.isFinite(val) && val > 0) {
+        state.targetValue = val;
+        saveSettings();
+        updateSystemCompare();
+      }
+    });
+    document.getElementById("elecPrice").addEventListener("input", e => { state.elecPrice = Math.max(0, Number(e.target.value) || 0); saveSettings(); updateSystemCompare(); });
+
+    document.getElementById("mainTableBody").addEventListener("input", e => {
+      if (!e.target.classList.contains("actual-gas-input")) return;
+      const idx = Number(e.target.dataset.periodIdx);
+      const c = lastComputedPeriods[idx];
+      if (!c) return;
+      const raw = e.target.value.trim();
+      const val = raw === "" ? NaN : Number(raw);
+      if (Number.isFinite(val) && val > 0) {
+        state.actuals[c.label] = val;
+      } else {
+        delete state.actuals[c.label];
+      }
+      saveSettings();
+      const act = formatActualVsModel(c, state.actuals[c.label]);
+      const cell = document.querySelector(`.actual-vs-model-cell[data-period-idx="${idx}"]`);
+      if (cell) {
+        cell.className = `px-4 py-2.5 text-right font-mono tabular-nums actual-vs-model-cell ${act.cls}`;
+        cell.textContent = act.text;
+      }
+      if (lastExportRows[idx]) {
+        lastExportRows[idx].ActualGasKwh = Number.isFinite(val) && val > 0 ? val.toFixed(1) : "";
+        lastExportRows[idx].ActualVsModelPct = act.diffPct;
+        lastExportRows[idx].ActualKwhPerDD = act.normIntensity;
+      }
+    });
+
+    document.getElementById("resetSettingsBtn").addEventListener("click", () => {
+      try { localStorage.removeItem(SETTINGS_KEY); } catch (_) {}
+      Object.assign(state, { ...DEFAULT_STATE, actuals: {} });
+      syncControlsFromState();
+      render();
+    });
 
     document.querySelectorAll(".chart-metric-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1026,20 +1296,48 @@
     });
     canvas.addEventListener("mouseleave", () => tooltip.classList.add("hidden"));
 
-    document.getElementById("exportCsvBtn").addEventListener("click", () => {
-      if (!lastExportRows.length) return;
-      const headers = Object.keys(lastExportRows[0]);
+    function downloadCsv(rows, filename) {
+      if (!rows.length) return;
+      const headers = Object.keys(rows[0]);
       const csv = [
         headers.join(","),
-        ...lastExportRows.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(","))
+        ...rows.map(r => headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
       ].join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `degree_days_${state.timescale}_${state.baseTemp}C.csv`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      downloadCsv(lastExportRows, `degree_days_${state.timescale}_${state.baseTemp}C.csv`);
+    });
+
+    document.getElementById("exportMatrixCsvBtn").addEventListener("click", () => {
+      downloadCsv(lastMatrixRows, `degree_days_matrix_${state.ddType}_${state.baseTemp}C.csv`);
+    });
+
+    document.getElementById("exportChartPngBtn").addEventListener("click", () => {
+      const out = document.createElement("canvas");
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const octx = out.getContext("2d");
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--card").trim() || "#ffffff";
+      octx.fillStyle = bg;
+      octx.fillRect(0, 0, out.width, out.height);
+      octx.drawImage(canvas, 0, 0);
+      out.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `degree_days_chart_${state.timescale}_${state.baseTemp}C.png`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }, "image/png");
     });
 
     const themeBtn = document.getElementById("themeToggleBtn");
@@ -1055,6 +1353,10 @@
       render();
     });
     updateThemeBtnLabel();
+
+    setDefaultPollEndDate();
+    loadSavedSettings();
+    syncControlsFromState();
 
     window.addEventListener("resize", render);
     window.addEventListener("themechange", render);
