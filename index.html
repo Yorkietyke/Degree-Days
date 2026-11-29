@@ -30,6 +30,7 @@
       --warning: #d97706;
       --chart-1: #2563eb;
       --chart-2: #10b981;
+      --chart-3: #f59e0b;
       color-scheme: light;
     }
     [data-theme="dark"] {
@@ -45,6 +46,7 @@
       --warning: #fbbf24;
       --chart-1: #60a5fa;
       --chart-2: #34d399;
+      --chart-3: #fbbf24;
       color-scheme: dark;
     }
     *, *::before, *::after { box-sizing: border-box; }
@@ -65,6 +67,7 @@
     .ml-1\.5 { margin-left: 0.375rem; }
     .p-3\.5 { padding: 0.875rem; }
     .p-4 { padding: 1rem; }
+    .pt-3 { padding-top: 0.75rem; }
     .pb-4 { padding-bottom: 1rem; }
     .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
     .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
@@ -87,9 +90,14 @@
     .w-full { width: 100%; }
     .w-16 { width: 4rem; }
     .w-24 { width: 6rem; }
+    .w-2\.5 { width: 0.625rem; }
+    .h-2\.5 { height: 0.625rem; }
     .h-72 { height: 18rem; }
     .h-full { height: 100%; }
     .block { display: block; }
+    .inline-block { display: inline-block; }
+    .bg-chart-1 { background-color: var(--chart-1); }
+    .bg-chart-3 { background-color: var(--chart-3); }
     .flex { display: flex; }
     .flex-1 { flex: 1 1 0%; }
     .flex-wrap { flex-wrap: wrap; }
@@ -165,6 +173,7 @@
     /* Responsive Breakpoints */
     @media (min-width: 640px) {
       .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:col-span-1 { grid-column: span 1 / span 1; }
       .sm\:col-span-2 { grid-column: span 2 / span 2; }
     }
     @media (min-width: 768px) {
@@ -174,7 +183,9 @@
       .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .lg\:col-span-2 { grid-column: span 2 / span 2; }
     }
+    .space-y-4 > * + * { margin-top: 1rem; }
   </style>
   <script>
     (function () {
@@ -226,7 +237,7 @@
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
         <label class="block text-xs text-[var(--muted-foreground)]">
-          UK Postcode
+          UK Postcode (Location A)
           <input id="postcodeInput" type="text" placeholder="Enter UK postcode" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono uppercase" />
         </label>
         <label class="block text-xs text-[var(--muted-foreground)]">
@@ -244,6 +255,23 @@
           <button id="resetCacheBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
             Reset Cache
           </button>
+        </div>
+      </div>
+      <div class="border-t border-[var(--border)] pt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <label class="block text-xs text-[var(--muted-foreground)]">
+          Compare Postcode (Location B)
+          <input id="comparePostcodeInput" type="text" placeholder="Optional: e.g. SW1A 1AA" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono uppercase" />
+        </label>
+        <div class="sm:col-span-1 lg:col-span-2 flex items-center gap-2">
+          <button id="fetchCompareBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer">
+            Compare Postcodes (A vs B)
+          </button>
+          <button id="clearCompareBtn" class="hidden px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+            Clear B
+          </button>
+        </div>
+        <div class="sm:col-span-2 flex items-center justify-between">
+          <span id="compareStatus" class="text-xs text-[var(--muted-foreground)]">Enter a second UK postcode to compare gas &amp; heat pump usage side-by-side.</span>
         </div>
       </div>
     </section>
@@ -391,6 +419,28 @@
       </div>
     </section>
 
+    <!-- Two-Postcode Comparison Section -->
+    <section id="locationCompareSection" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="compareTitle" class="text-sm font-semibold text-[var(--foreground)]">Postcode Comparison (A vs. B)</h2>
+          <p id="compareSubtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+        <button id="exportCompareCsvBtn" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+          Export Comparison CSV
+        </button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="compareKpiGrid"></div>
+        <div class="overflow-x-auto border border-[var(--border)] rounded-lg">
+          <table class="w-full text-xs text-left">
+            <thead id="compareTableHead" class="bg-[var(--background)] text-[var(--muted-foreground)] border-b border-[var(--border)]"></thead>
+            <tbody id="compareTableBody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- KPI Summary Cards -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="kpiGrid"></section>
 
@@ -399,12 +449,16 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="chartTitle" class="text-sm font-semibold text-[var(--foreground)]">Degree Days Comparison</h2>
-          <p id="chartSubtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+          <div class="flex flex-wrap items-center gap-3 mt-0.5">
+            <p id="chartSubtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+            <div id="chartLegend" class="hidden flex items-center gap-3 text-xs text-[var(--muted-foreground)]"></div>
+          </div>
         </div>
         <div class="flex items-center gap-2">
           <div id="chartMetricToggle" class="flex rounded-lg border border-[var(--border)] overflow-hidden text-xs">
             <button data-metric="dd" class="chart-metric-btn px-3 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Degree Days</button>
             <button data-metric="gas" class="chart-metric-btn px-3 py-1 bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Est. Gas (kWh)</button>
+            <button data-metric="hp" class="chart-metric-btn px-3 py-1 bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Heat Pump (kWh)</button>
           </div>
           <button id="exportChartPngBtn" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
             Save PNG
@@ -465,6 +519,10 @@
     let DAYS = [];
     let AVAILABLE_YEARS = [];
     let FULL_YEARS = [];
+    let LOC_A = { name: "UK Sample", shortName: "Sample", postcode: "", elevation: null };
+    let DAYS_B = [];
+    let DAYS_B_MAP = new Map();
+    let LOC_B = null;
 
     const SETTINGS_KEY = "dd_settings_v1";
     const DEFAULT_STATE = {
@@ -483,6 +541,7 @@
       boilerEff: 88,
       targetSystem: "heat_pump",
       targetValue: 3.5,
+      hpScop: 3.5,
       elecPrice: 24.5,
       chartMetric: "dd",
       actuals: {}
@@ -512,6 +571,7 @@
           boilerEff: state.boilerEff,
           targetSystem: state.targetSystem,
           targetValue: state.targetValue,
+          hpScop: state.hpScop,
           elecPrice: state.elecPrice,
           actuals: state.actuals
         };
@@ -536,6 +596,8 @@
         if (Number.isFinite(parsed.boilerEff)) state.boilerEff = Math.max(50, Math.min(100, parsed.boilerEff));
         if (parsed.targetSystem === "heat_pump" || parsed.targetSystem === "boiler") state.targetSystem = parsed.targetSystem;
         if (Number.isFinite(parsed.targetValue) && parsed.targetValue > 0) state.targetValue = parsed.targetValue;
+        if (Number.isFinite(parsed.hpScop) && parsed.hpScop >= 1) state.hpScop = parsed.hpScop;
+        else if (state.targetSystem === "heat_pump" && state.targetValue >= 1) state.hpScop = state.targetValue;
         if (Number.isFinite(parsed.elecPrice) && parsed.elecPrice >= 0) state.elecPrice = parsed.elecPrice;
         if (parsed.actuals && typeof parsed.actuals === "object" && !Array.isArray(parsed.actuals)) {
           const clean = Object.create(null);
@@ -586,6 +648,7 @@
 
     function loadDataset(daysArr, meta) {
       DAYS = daysArr;
+      LOC_A = meta.loc || { name: "UK Sample", shortName: "Sample", postcode: "", elevation: null };
       const yearCounts = {};
       for (const d of DAYS) yearCounts[d.y] = (yearCounts[d.y] || 0) + 1;
       AVAILABLE_YEARS = Object.keys(yearCounts).map(Number).sort((a, b) => a - b);
@@ -624,7 +687,8 @@
       const days = buildDaysFromTuples(FALLBACK_DATA, FALLBACK_START_UTC);
       loadDataset(days, {
         badge: "Built-in Cache",
-        subtitle: `UK Sample Dataset · ${days[0].iso} to ${days[days.length - 1].iso} (${days.length.toLocaleString()} days) · Enter any UK postcode below for live data`
+        subtitle: `UK Sample Dataset · ${days[0].iso} to ${days[days.length - 1].iso} (${days.length.toLocaleString()} days) · Enter any UK postcode below for live data`,
+        loc: { name: "UK Sample", shortName: "Sample", postcode: "", elevation: null }
       });
       document.getElementById("pollStatus").textContent = "Using built-in UK sample dataset — enter a postcode to fetch live data";
     }
@@ -637,10 +701,84 @@
       }[ch]));
     }
 
+    async function fetchPostcodeWeather(rawPostcode, start, end, onProgress) {
+      if (onProgress) onProgress(`Resolving ${rawPostcode.toUpperCase()}...`);
+      const pcClean = encodeURIComponent(rawPostcode.replace(/\s+/g, ""));
+      const pcRes = await fetch(`https://api.postcodes.io/postcodes/${pcClean}`);
+      if (!pcRes.ok) throw new Error(`Postcode lookup failed (${pcRes.status})`);
+      const pcJson = await pcRes.json();
+      if (pcJson.status !== 200 || !pcJson.result) throw new Error(`Invalid UK postcode (${rawPostcode.toUpperCase()})`);
+
+      const { latitude, longitude, postcode, admin_district, parish } = pcJson.result;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        throw new Error("Invalid coordinates returned for postcode");
+      }
+      const placeName = parish || admin_district || postcode;
+      if (onProgress) onProgress(`Fetching Open-Meteo archive for ${postcode} (${latitude.toFixed(4)}, ${longitude.toFixed(4)})...`);
+
+      const omUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}&daily=temperature_2m_mean,temperature_2m_min,temperature_2m_max&timezone=Europe/London`;
+      const omRes = await fetch(omUrl);
+      if (!omRes.ok) throw new Error(`Open-Meteo error (${omRes.status})`);
+      const omJson = await omRes.json();
+
+      const d = omJson.daily;
+      if (!d || !Array.isArray(d.time) || !d.time.length) throw new Error("No weather data returned for range");
+
+      const validDays = [];
+      for (let i = 0; i < d.time.length; i++) {
+        const tm = d.temperature_2m_mean?.[i];
+        const mn = d.temperature_2m_min?.[i];
+        const mx = d.temperature_2m_max?.[i];
+        const iso = d.time[i];
+        if (typeof iso !== "string" || !ISO_DATE_RE.test(iso)) continue;
+        if (!Number.isFinite(tm) || !Number.isFinite(mn) || !Number.isFinite(mx)) continue;
+        const [y, m, day] = iso.split("-").map(Number);
+        validDays.push({
+          iso, y, m: m - 1, d: day,
+          mmdd: iso.slice(5),
+          tmean: tm, tmin: mn, tmax: mx,
+          tmid: (mn + mx) / 2
+        });
+      }
+      if (!validDays.length) throw new Error("All days had missing values");
+
+      const elevation = Number.isFinite(omJson.elevation) ? omJson.elevation : null;
+      return {
+        days: validDays,
+        placeName,
+        postcode,
+        latitude,
+        longitude,
+        elevation,
+        subtitle: `${placeName} (${postcode}) · ${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E · Elevation ${elevation ?? "?"} m · ${validDays[0].iso} to ${validDays[validDays.length - 1].iso} (${validDays.length.toLocaleString()} days)`,
+        loc: { name: `${placeName} (${postcode})`, shortName: postcode, postcode, elevation }
+      };
+    }
+
+    function setCompareDataset(result) {
+      DAYS_B = result.days;
+      DAYS_B_MAP = new Map(DAYS_B.map(d => [d.iso, d]));
+      LOC_B = result.loc;
+      document.getElementById("clearCompareBtn").classList.remove("hidden");
+      document.getElementById("compareStatus").textContent =
+        `Comparing against ${result.placeName} (${result.postcode}) · Elev. ${result.elevation ?? "?"} m (${result.days.length.toLocaleString()} days)`;
+    }
+
+    function clearCompare() {
+      DAYS_B = [];
+      DAYS_B_MAP = new Map();
+      LOC_B = null;
+      document.getElementById("comparePostcodeInput").value = "";
+      document.getElementById("clearCompareBtn").classList.add("hidden");
+      document.getElementById("compareStatus").textContent = "Enter a second UK postcode to compare gas & heat pump usage side-by-side.";
+      render();
+    }
+
     async function fetchLiveWeather() {
       const btn = document.getElementById("fetchLiveBtn");
       const status = document.getElementById("pollStatus");
       const rawPostcode = document.getElementById("postcodeInput").value.trim();
+      const rawCompare = document.getElementById("comparePostcodeInput").value.trim();
       const start = document.getElementById("pollStartDate").value;
       const end = document.getElementById("pollEndDate").value;
 
@@ -655,58 +793,74 @@
 
       btn.disabled = true;
       btn.textContent = "Fetching...";
-      status.textContent = `Resolving ${rawPostcode.toUpperCase()}...`;
 
       try {
-        const pcClean = encodeURIComponent(rawPostcode.replace(/\s+/g, ""));
-        const pcRes = await fetch(`https://api.postcodes.io/postcodes/${pcClean}`);
-        if (!pcRes.ok) throw new Error(`Postcode lookup failed (${pcRes.status})`);
-        const pcJson = await pcRes.json();
-        if (pcJson.status !== 200 || !pcJson.result) throw new Error("Invalid UK postcode");
-
-        const { latitude, longitude, postcode, admin_district, parish } = pcJson.result;
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-          throw new Error("Invalid coordinates returned for postcode");
+        const resA = await fetchPostcodeWeather(rawPostcode, start, end, msg => { status.textContent = msg; });
+        if (rawCompare) {
+          try {
+            const resB = await fetchPostcodeWeather(rawCompare, start, end, msg => {
+              document.getElementById("compareStatus").textContent = msg;
+            });
+            setCompareDataset(resB);
+          } catch (errB) {
+            document.getElementById("compareStatus").textContent = `Location B failed: ${errB.message}`;
+          }
         }
-        const placeName = parish || admin_district || postcode;
-        status.textContent = `Fetching Open-Meteo archive for ${postcode} (${latitude.toFixed(4)}, ${longitude.toFixed(4)})...`;
-
-        const omUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}&daily=temperature_2m_mean,temperature_2m_min,temperature_2m_max&timezone=Europe/London`;
-        const omRes = await fetch(omUrl);
-        if (!omRes.ok) throw new Error(`Open-Meteo error (${omRes.status})`);
-        const omJson = await omRes.json();
-
-        const d = omJson.daily;
-        if (!d || !Array.isArray(d.time) || !d.time.length) throw new Error("No weather data returned for range");
-
-        const validDays = [];
-        for (let i = 0; i < d.time.length; i++) {
-          const tm = d.temperature_2m_mean?.[i];
-          const mn = d.temperature_2m_min?.[i];
-          const mx = d.temperature_2m_max?.[i];
-          const iso = d.time[i];
-          if (typeof iso !== "string" || !ISO_DATE_RE.test(iso)) continue;
-          if (!Number.isFinite(tm) || !Number.isFinite(mn) || !Number.isFinite(mx)) continue;
-          const [y, m, day] = iso.split("-").map(Number);
-          validDays.push({
-            iso, y, m: m - 1, d: day,
-            mmdd: iso.slice(5),
-            tmean: tm, tmin: mn, tmax: mx,
-            tmid: (mn + mx) / 2
-          });
-        }
-        if (!validDays.length) throw new Error("All days had missing values");
-
-        loadDataset(validDays, {
-          badge: "Live API",
-          subtitle: `${placeName} (${postcode}) · ${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E · Elevation ${omJson.elevation ?? "?"} m · ${validDays[0].iso} to ${validDays[validDays.length - 1].iso} (${validDays.length.toLocaleString()} days)`
-        });
-        status.textContent = `Synced ${validDays.length.toLocaleString()} days live.`;
+        loadDataset(resA.days, { badge: "Live API", subtitle: resA.subtitle, loc: resA.loc });
+        status.textContent = `Synced ${resA.days.length.toLocaleString()} days live.`;
       } catch (err) {
         status.textContent = `Live fetch blocked/failed: ${err.message}. (If viewing in a sandboxed preview, download & open in browser for live polling.)`;
       } finally {
         btn.disabled = false;
         btn.textContent = "Fetch Live Weather Data";
+      }
+    }
+
+    async function fetchCompareWeather() {
+      const btn = document.getElementById("fetchCompareBtn");
+      const statusB = document.getElementById("compareStatus");
+      const statusA = document.getElementById("pollStatus");
+      const rawA = document.getElementById("postcodeInput").value.trim();
+      const rawB = document.getElementById("comparePostcodeInput").value.trim();
+
+      if (!rawB) {
+        statusB.textContent = "Please enter a UK postcode for Location B.";
+        return;
+      }
+
+      const pollStart = document.getElementById("pollStartDate").value;
+      const pollEnd = document.getElementById("pollEndDate").value;
+      const needFetchA = Boolean(rawA) && rawA.replace(/\s+/g, "").toUpperCase() !== LOC_A.postcode.replace(/\s+/g, "").toUpperCase();
+      const start = needFetchA ? pollStart : (DAYS.length ? DAYS[0].iso : pollStart);
+      const end = needFetchA ? pollEnd : (DAYS.length ? DAYS[DAYS.length - 1].iso : pollEnd);
+
+      if (!ISO_DATE_RE.test(start) || !ISO_DATE_RE.test(end) || start > end) {
+        statusB.textContent = "Invalid poll date range.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Comparing...";
+
+      try {
+        if (needFetchA) {
+          const [resA, resB] = await Promise.all([
+            fetchPostcodeWeather(rawA, start, end, msg => { statusA.textContent = msg; }),
+            fetchPostcodeWeather(rawB, start, end, msg => { statusB.textContent = msg; })
+          ]);
+          setCompareDataset(resB);
+          loadDataset(resA.days, { badge: "Live API", subtitle: resA.subtitle, loc: resA.loc });
+          statusA.textContent = `Synced ${resA.days.length.toLocaleString()} days live.`;
+        } else {
+          const resB = await fetchPostcodeWeather(rawB, start, end, msg => { statusB.textContent = msg; });
+          setCompareDataset(resB);
+          render();
+        }
+      } catch (err) {
+        statusB.textContent = `Comparison failed: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Compare Postcodes (A vs B)";
       }
     }
 
@@ -794,8 +948,13 @@
 
     let lastExportRows = [];
     let lastMatrixRows = [];
+    let lastCompareExportRows = [];
     let lastComputedPeriods = [];
     let chartHits = [];
+
+    function getActiveHpScop() {
+      return Math.max(1, state.targetSystem === "heat_pump" ? state.targetValue : state.hpScop);
+    }
 
     function formatActualVsModel(c, actualVal) {
       if (!Number.isFinite(actualVal) || actualVal <= 0) return { text: "—", cls: "text-[var(--muted-foreground)]", normIntensity: "", diffPct: "" };
@@ -833,10 +992,163 @@
       }
     }
 
+    function renderLocationCompare(computed, intensity, boilerEffFrac, hpScop) {
+      const sec = document.getElementById("locationCompareSection");
+      if (!LOC_B || !DAYS_B.length) {
+        sec.classList.add("hidden");
+        lastCompareExportRows = [];
+        return [];
+      }
+
+      const paired = computed.map(c => {
+        const matchedB = [];
+        const matchedA = [];
+        for (const dA of c.daysArr) {
+          const dB = DAYS_B_MAP.get(dA.iso);
+          if (dB) {
+            matchedA.push(dA);
+            matchedB.push(dB);
+          }
+        }
+        const sumA = summarizeDays(matchedA);
+        const sumB = summarizeDays(matchedB);
+        const estHeatA = sumA.dd * intensity;
+        const estHeatB = sumB.dd * intensity;
+        const estBase = state.baseOtherKwh * (sumA.days / 365);
+        const estTotalA = estHeatA + estBase;
+        const estTotalB = estHeatB + estBase;
+        const estHpA = (estHeatA * boilerEffFrac) / hpScop;
+        const estHpB = (estHeatB * boilerEffFrac) / hpScop;
+        return {
+          label: c.label,
+          shortLabel: c.shortLabel || c.label,
+          days: sumA.days,
+          ddA: sumA.dd,
+          ddB: sumB.dd,
+          meanA: sumA.meanTemp,
+          meanB: sumB.meanTemp,
+          estHeatA,
+          estHeatB,
+          estTotalA,
+          estTotalB,
+          estHpA,
+          estHpB,
+          gasDiffKwh: estHeatB - estHeatA,
+          gasDiffCost: ((estHeatB - estHeatA) * state.gasPrice) / 100,
+          hpDiffKwh: estHpB - estHpA,
+          hpDiffCost: ((estHpB - estHpA) * state.elecPrice) / 100,
+          daysArrB: matchedB
+        };
+      }).filter(p => p.days > 0);
+
+      if (!paired.length) {
+        sec.classList.add("hidden");
+        lastCompareExportRows = [];
+        return [];
+      }
+
+      sec.classList.remove("hidden");
+      const elevText = (LOC_A.elevation != null && LOC_B.elevation != null)
+        ? ` · Elev. ${LOC_A.elevation} m vs ${LOC_B.elevation} m (${LOC_B.elevation - LOC_A.elevation >= 0 ? "+" : ""}${LOC_B.elevation - LOC_A.elevation} m)`
+        : "";
+      document.getElementById("compareTitle").textContent = `Postcode Comparison: ${LOC_A.name} vs ${LOC_B.name}`;
+      document.getElementById("compareSubtitle").textContent =
+        `Same home thermal profile (${intensity.toFixed(3)} kWh/${state.ddType.toUpperCase()} · Boiler ${state.boilerEff}% · Heat Pump SCOP ${hpScop.toFixed(1)} @ ${state.elecPrice}p/kWh)${elevText}`;
+
+      // Aggregate averages across paired periods (or exact for single period)
+      const totalDays = paired.reduce((a, p) => a + p.days, 0);
+      const isSingle = paired.length === 1;
+      const unitSuffix = isSingle ? "" : "/yr avg";
+
+      const avgDdA = isSingle ? paired[0].ddA : paired.reduce((a, p) => a + p.ddA, 0) / paired.length;
+      const avgDdB = isSingle ? paired[0].ddB : paired.reduce((a, p) => a + p.ddB, 0) / paired.length;
+      const ddDiff = avgDdB - avgDdA;
+      const ddDiffPct = avgDdA > 0 ? (ddDiff / avgDdA) * 100 : 0;
+      const avgMeanA = paired.reduce((a, p) => a + p.meanA * p.days, 0) / totalDays;
+      const avgMeanB = paired.reduce((a, p) => a + p.meanB * p.days, 0) / totalDays;
+      const tempDiff = avgMeanB - avgMeanA;
+
+      const avgGasA = isSingle ? paired[0].estHeatA : paired.reduce((a, p) => a + p.estHeatA, 0) / paired.length;
+      const avgGasB = isSingle ? paired[0].estHeatB : paired.reduce((a, p) => a + p.estHeatB, 0) / paired.length;
+      const gasDiffKwh = avgGasB - avgGasA;
+      const gasDiffCost = (gasDiffKwh * state.gasPrice) / 100;
+
+      const avgHpA = isSingle ? paired[0].estHpA : paired.reduce((a, p) => a + p.estHpA, 0) / paired.length;
+      const avgHpB = isSingle ? paired[0].estHpB : paired.reduce((a, p) => a + p.estHpB, 0) / paired.length;
+      const hpDiffKwh = avgHpB - avgHpA;
+      const hpDiffCost = (hpDiffKwh * state.elecPrice) / 100;
+
+      const gasCostA = (avgGasA * state.gasPrice) / 100;
+      const gasCostB = (avgGasB * state.gasPrice) / 100;
+      const hpCostA = (avgHpA * state.elecPrice) / 100;
+      const hpCostB = (avgHpB * state.elecPrice) / 100;
+
+      const ddLabel = state.ddType.toUpperCase();
+      document.getElementById("compareKpiGrid").innerHTML = `
+        ${kpiCard(`${ddLabel} Diff (B vs A)`, `${ddDiff >= 0 ? "+" : ""}${ddDiff.toFixed(1)} (${ddDiffPct >= 0 ? "+" : ""}${ddDiffPct.toFixed(1)}%)`, `Mean Temp: ${tempDiff >= 0 ? "+" : ""}${tempDiff.toFixed(2)} °C (${avgMeanA.toFixed(1)} → ${avgMeanB.toFixed(1)} °C)`)}
+        ${kpiCard(`Gas Heating Diff${unitSuffix}`, `${gasDiffKwh >= 0 ? "+" : ""}${Math.round(gasDiffKwh).toLocaleString()} kWh`, `≈ ${gasDiffCost >= 0 ? "+" : "-"}£${Math.abs(gasDiffCost).toFixed(0)} at ${state.gasPrice}p/kWh`)}
+        ${kpiCard(`Heat Pump Diff${unitSuffix}`, `${hpDiffKwh >= 0 ? "+" : ""}${Math.round(hpDiffKwh).toLocaleString()} kWh elec`, `≈ ${hpDiffCost >= 0 ? "+" : "-"}£${Math.abs(hpDiffCost).toFixed(0)} at SCOP ${hpScop.toFixed(1)} & ${state.elecPrice}p`)}
+        ${kpiCard(`Heating Cost (A → B)`, `Gas £${gasCostA.toFixed(0)} → £${gasCostB.toFixed(0)}`, `Heat Pump £${hpCostA.toFixed(0)} → £${hpCostB.toFixed(0)}`)}
+      `;
+
+      document.getElementById("compareTableHead").innerHTML = `
+        <tr>
+          <th class="px-4 py-2 font-medium">Period</th>
+          <th class="px-3 py-2 font-medium text-right">${escHtml(LOC_A.shortName)} ${ddLabel}</th>
+          <th class="px-3 py-2 font-medium text-right">${escHtml(LOC_B.shortName)} ${ddLabel}</th>
+          <th class="px-3 py-2 font-medium text-right">DD Diff</th>
+          <th class="px-3 py-2 font-medium text-right">Gas Diff (kWh &amp; £)</th>
+          <th class="px-4 py-2 font-medium text-right">Heat Pump Diff (kWh &amp; £)</th>
+        </tr>
+      `;
+
+      lastCompareExportRows = [];
+      document.getElementById("compareTableBody").innerHTML = paired.map(p => {
+        const dDiff = p.ddB - p.ddA;
+        const dPct = p.ddA > 0 ? (dDiff / p.ddA) * 100 : 0;
+        const diffCls = dDiff > 0.5 ? "text-[var(--warning)]" : dDiff < -0.5 ? "text-[var(--success)]" : "text-[var(--muted-foreground)]";
+
+        lastCompareExportRows.push({
+          Period: p.label,
+          MatchedDays: p.days,
+          LocationA: LOC_A.name,
+          LocationB: LOC_B.name,
+          MeanTempA_C: p.meanA.toFixed(2),
+          MeanTempB_C: p.meanB.toFixed(2),
+          DegreeDaysA: p.ddA.toFixed(1),
+          DegreeDaysB: p.ddB.toFixed(1),
+          DegreeDaysDiffPct: dPct.toFixed(2),
+          GasHeatingA_Kwh: p.estHeatA.toFixed(1),
+          GasHeatingB_Kwh: p.estHeatB.toFixed(1),
+          GasDiff_Kwh: p.gasDiffKwh.toFixed(1),
+          GasDiff_GBP: p.gasDiffCost.toFixed(2),
+          HeatPumpA_Kwh: p.estHpA.toFixed(1),
+          HeatPumpB_Kwh: p.estHpB.toFixed(1),
+          HeatPumpDiff_Kwh: p.hpDiffKwh.toFixed(1),
+          HeatPumpDiff_GBP: p.hpDiffCost.toFixed(2)
+        });
+
+        return `
+          <tr class="hover:bg-[var(--background)]/60 transition">
+            <td class="px-4 py-2 font-medium text-[var(--foreground)]">${escHtml(p.label)}</td>
+            <td class="px-3 py-2 text-right font-mono tabular-nums">${p.ddA.toFixed(1)}</td>
+            <td class="px-3 py-2 text-right font-mono tabular-nums">${p.ddB.toFixed(1)}</td>
+            <td class="px-3 py-2 text-right font-mono tabular-nums ${diffCls}">${dDiff >= 0 ? "+" : ""}${dDiff.toFixed(1)} (${dPct >= 0 ? "+" : ""}${dPct.toFixed(1)}%)</td>
+            <td class="px-3 py-2 text-right font-mono tabular-nums ${diffCls}">${p.gasDiffKwh >= 0 ? "+" : ""}${Math.round(p.gasDiffKwh).toLocaleString()} kWh (${p.gasDiffCost >= 0 ? "+" : "-"}£${Math.abs(p.gasDiffCost).toFixed(0)})</td>
+            <td class="px-4 py-2 text-right font-mono tabular-nums ${diffCls}">${p.hpDiffKwh >= 0 ? "+" : ""}${Math.round(p.hpDiffKwh).toLocaleString()} kWh (${p.hpDiffCost >= 0 ? "+" : "-"}£${Math.abs(p.hpDiffCost).toFixed(0)})</td>
+          </tr>
+        `;
+      }).join("");
+
+      return paired;
+    }
+
     function render() {
       if (!DAYS.length) return;
       const baseFullDD = getBaseYearFullDD();
       const intensity = baseFullDD > 0 ? state.baseHeatingKwh / baseFullDD : 0;
+      const boilerEffFrac = Math.max(50, Math.min(100, state.boilerEff)) / 100;
+      const hpScop = getActiveHpScop();
       const periods = getPeriods();
 
       const computed = periods.map(p => {
@@ -844,10 +1156,11 @@
         const estHeat = sum.dd * intensity;
         const estBase = state.baseOtherKwh * (sum.days / 365);
         const estTotal = estHeat + estBase;
+        const estHpElec = (estHeat * boilerEffFrac) / hpScop;
         const standingCost = (sum.days * state.standingCharge) / 100;
         const unitCost = (estTotal * state.gasPrice) / 100;
         const estBill = unitCost + standingCost;
-        return { ...p, ...sum, estHeat, estBase, estTotal, standingCost, unitCost, estBill };
+        return { ...p, ...sum, estHeat, estBase, estTotal, estHpElec, standingCost, unitCost, estBill };
       });
       lastComputedPeriods = computed;
 
@@ -857,6 +1170,7 @@
         `${state.baseYear} Intensity: ${intensity.toFixed(3)} kWh / ${state.ddType.toUpperCase()}`;
 
       updateSystemCompare();
+      const pairedCompare = renderLocationCompare(computed, intensity, boilerEffFrac, hpScop);
 
       // KPI Cards
       const kpiGrid = document.getElementById("kpiGrid");
@@ -958,7 +1272,7 @@
       }).join("");
 
       renderMatrix();
-      drawChart(computed, ref);
+      drawChart(computed, ref, pairedCompare);
     }
 
     function kpiCard(title, value, sub) {
@@ -1014,7 +1328,7 @@
       document.getElementById("matrixBody").innerHTML = rowsHtml;
     }
 
-    function drawChart(computed, ref) {
+    function drawChart(computed, ref, pairedCompare = []) {
       const canvas = document.getElementById("mainChart");
       const rect = canvas.parentElement.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
@@ -1029,7 +1343,21 @@
       const border = cs.getPropertyValue("--border").trim() || "#374151";
       const c1 = cs.getPropertyValue("--chart-1").trim() || "#3b82f6";
       const c2 = cs.getPropertyValue("--chart-2").trim() || "#10b981";
+      const c3 = cs.getPropertyValue("--chart-3").trim() || "#f59e0b";
       const primary = cs.getPropertyValue("--primary").trim() || "#3b82f6";
+
+      const hasCompare = Boolean(LOC_B && pairedCompare && pairedCompare.length);
+      const legendEl = document.getElementById("chartLegend");
+      if (hasCompare) {
+        legendEl.classList.remove("hidden");
+        legendEl.innerHTML = `
+          <span class="flex items-center gap-2"><span class="inline-block w-2.5 h-2.5 rounded bg-chart-1"></span>${escHtml(LOC_A.shortName)}</span>
+          <span class="flex items-center gap-2"><span class="inline-block w-2.5 h-2.5 rounded bg-chart-3"></span>${escHtml(LOC_B.shortName)}</span>
+        `;
+      } else {
+        legendEl.classList.add("hidden");
+        legendEl.textContent = "";
+      }
 
       const W = rect.width;
       const H = rect.height;
@@ -1043,13 +1371,20 @@
       if (state.timescale === "custom") {
         document.getElementById("chartMetricToggle").classList.add("hidden");
         const days = computed[0].daysArr;
-        document.getElementById("chartTitle").textContent = `Daily Mean Temp vs. ${state.baseTemp.toFixed(1)} °C Base`;
+        document.getElementById("chartTitle").textContent = hasCompare
+          ? `Daily Temp: ${LOC_A.shortName} vs ${LOC_B.shortName} (Base ${state.baseTemp.toFixed(1)} °C)`
+          : `Daily Mean Temp vs. ${state.baseTemp.toFixed(1)} °C Base`;
         document.getElementById("chartSubtitle").textContent = `${days.length} days (${computed[0].label})`;
         if (!days.length) return;
 
-        const temps = days.map(d => state.ddMethod === "mean" ? d.tmean : d.tmid);
-        const minT = Math.min(...temps, state.baseTemp) - 2;
-        const maxT = Math.max(...temps, state.baseTemp) + 2;
+        const tempsA = days.map(d => state.ddMethod === "mean" ? d.tmean : d.tmid);
+        const tempsB = hasCompare ? days.map(d => {
+          const dB = DAYS_B_MAP.get(d.iso);
+          return dB ? (state.ddMethod === "mean" ? dB.tmean : dB.tmid) : null;
+        }) : [];
+        const allTemps = [...tempsA, ...tempsB.filter(v => v != null), state.baseTemp];
+        const minT = Math.min(...allTemps) - 2;
+        const maxT = Math.max(...allTemps) + 2;
         const yMap = t => pad.top + ch - ((t - minT) / (maxT - minT)) * ch;
 
         ctx.strokeStyle = border;
@@ -1078,19 +1413,40 @@
         ctx.stroke();
         ctx.restore();
 
+        // Draw Location B line first if comparing
+        if (hasCompare) {
+          ctx.strokeStyle = c3;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          let started = false;
+          days.forEach((d, i) => {
+            if (tempsB[i] == null) { started = false; return; }
+            const x = pad.left + (days.length === 1 ? cw / 2 : (i / (days.length - 1)) * cw);
+            const y = yMap(tempsB[i]);
+            if (!started) { ctx.moveTo(x, y); started = true; }
+            else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+
         ctx.strokeStyle = c1;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         days.forEach((d, i) => {
           const x = pad.left + (days.length === 1 ? cw / 2 : (i / (days.length - 1)) * cw);
-          const y = yMap(temps[i]);
+          const y = yMap(tempsA[i]);
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
+          const dB = hasCompare ? DAYS_B_MAP.get(d.iso) : null;
           chartHits.push({
             x: x - 3, y: pad.top, w: 6, h: ch,
             title: d.iso,
-            line1: `Temp: ${temps[i].toFixed(1)} °C`,
-            line2: `${state.ddType.toUpperCase()}: ${calcDayDD(d).toFixed(1)}`
+            line1: dB
+              ? `${LOC_A.shortName}: ${tempsA[i].toFixed(1)} °C · ${LOC_B.shortName}: ${tempsB[i].toFixed(1)} °C`
+              : `Temp: ${tempsA[i].toFixed(1)} °C`,
+            line2: dB
+              ? `${state.ddType.toUpperCase()}: ${calcDayDD(d).toFixed(1)} vs ${calcDayDD(dB).toFixed(1)}`
+              : `${state.ddType.toUpperCase()}: ${calcDayDD(d).toFixed(1)}`
           });
         });
         ctx.stroke();
@@ -1106,14 +1462,31 @@
       }
 
       document.getElementById("chartMetricToggle").classList.remove("hidden");
-      const isGas = state.chartMetric === "gas";
-      document.getElementById("chartTitle").textContent = isGas
-        ? "Estimated Total Gas Consumption (kWh)"
-        : `${state.ddType.toUpperCase()} Comparison (Base ${state.baseTemp.toFixed(1)} °C)`;
-      document.getElementById("chartSubtitle").textContent = `Dashed line = ${ref.label} baseline`;
+      const metric = state.chartMetric;
+      const isKwh = metric === "gas" || metric === "hp";
+      const metricTitle = metric === "gas"
+        ? "Estimated Gas Consumption (kWh)"
+        : metric === "hp"
+          ? `Estimated Heat Pump Electricity (kWh · SCOP ${getActiveHpScop().toFixed(1)})`
+          : `${state.ddType.toUpperCase()} Comparison (Base ${state.baseTemp.toFixed(1)} °C)`;
+      document.getElementById("chartTitle").textContent = hasCompare
+        ? `${metricTitle} — ${LOC_A.shortName} vs ${LOC_B.shortName}`
+        : metricTitle;
+      document.getElementById("chartSubtitle").textContent = hasCompare
+        ? `Paired bars compare ${LOC_A.shortName} vs ${LOC_B.shortName}`
+        : `Dashed line = ${ref.label} baseline`;
 
-      const vals = computed.map(c => isGas ? c.estTotal : c.dd);
-      const maxVal = Math.max(...vals, 1) * 1.12;
+      const pickValA = c => metric === "gas" ? c.estTotal : metric === "hp" ? c.estHpElec : c.dd;
+      const pickValPaired = (p, side) => {
+        if (metric === "gas") return side === "A" ? p.estTotalA : p.estTotalB;
+        if (metric === "hp") return side === "A" ? p.estHpA : p.estHpB;
+        return side === "A" ? p.ddA : p.ddB;
+      };
+
+      const allVals = hasCompare
+        ? pairedCompare.flatMap(p => [pickValPaired(p, "A"), pickValPaired(p, "B")])
+        : computed.map(pickValA);
+      const maxVal = Math.max(...allVals, 1) * 1.14;
       const yMap = v => pad.top + ch - (v / maxVal) * ch;
 
       ctx.strokeStyle = border;
@@ -1128,13 +1501,64 @@
         ctx.moveTo(pad.left, y);
         ctx.lineTo(W - pad.right, y);
         ctx.stroke();
-        ctx.fillText(isGas ? `${Math.round(v).toLocaleString()}` : v.toFixed(0), pad.left - 8, y + 4);
+        ctx.fillText(isKwh ? `${Math.round(v).toLocaleString()}` : v.toFixed(0), pad.left - 8, y + 4);
+      }
+
+      if (hasCompare) {
+        const slotW = cw / pairedCompare.length;
+        const gap = Math.min(6, slotW * 0.08);
+        const barW = Math.min(34, (slotW * 0.72 - gap) / 2);
+        pairedCompare.forEach((p, i) => {
+          const valA = pickValPaired(p, "A");
+          const valB = pickValPaired(p, "B");
+          const groupW = barW * 2 + gap;
+          const xA = pad.left + i * slotW + (slotW - groupW) / 2;
+          const xB = xA + barW + gap;
+          const yA = yMap(valA);
+          const yB = yMap(valB);
+          const bhA = pad.top + ch - yA;
+          const bhB = pad.top + ch - yB;
+
+          ctx.fillStyle = c1;
+          ctx.beginPath();
+          ctx.roundRect(xA, yA, barW, bhA, [4, 4, 0, 0]);
+          ctx.fill();
+
+          ctx.fillStyle = c3;
+          ctx.beginPath();
+          ctx.roundRect(xB, yB, barW, bhB, [4, 4, 0, 0]);
+          ctx.fill();
+
+          ctx.fillStyle = fg;
+          ctx.textAlign = "center";
+          ctx.font = "10px monospace";
+          ctx.fillText(isKwh ? Math.round(valA).toLocaleString() : valA.toFixed(0), xA + barW / 2, yA - 5);
+          ctx.fillText(isKwh ? Math.round(valB).toLocaleString() : valB.toFixed(0), xB + barW / 2, yB - 5);
+
+          ctx.fillStyle = muted;
+          ctx.font = "11px monospace";
+          ctx.fillText(p.shortLabel, xA + groupW / 2, H - 12);
+
+          chartHits.push({
+            x: xA, y: yA, w: barW, h: bhA,
+            title: `${p.label} — ${LOC_A.shortName}`,
+            line1: `${state.ddType.toUpperCase()}: ${p.ddA.toFixed(1)} · Gas: ${Math.round(p.estTotalA).toLocaleString()} kWh`,
+            line2: `Heat Pump: ${Math.round(p.estHpA).toLocaleString()} kWh elec`
+          });
+          chartHits.push({
+            x: xB, y: yB, w: barW, h: bhB,
+            title: `${p.label} — ${LOC_B.shortName}`,
+            line1: `${state.ddType.toUpperCase()}: ${p.ddB.toFixed(1)} · Gas diff: ${p.gasDiffKwh >= 0 ? "+" : ""}${Math.round(p.gasDiffKwh).toLocaleString()} kWh`,
+            line2: `HP diff: ${p.hpDiffKwh >= 0 ? "+" : ""}${Math.round(p.hpDiffKwh).toLocaleString()} kWh (${p.hpDiffCost >= 0 ? "+" : "-"}£${Math.abs(p.hpDiffCost).toFixed(0)})`
+          });
+        });
+        return;
       }
 
       const slotW = cw / computed.length;
       const barW = Math.min(54, slotW * 0.58);
       computed.forEach((c, i) => {
-        const val = vals[i];
+        const val = pickValA(c);
         const x = pad.left + i * slotW + (slotW - barW) / 2;
         const y = yMap(val);
         const bh = pad.top + ch - y;
@@ -1147,7 +1571,7 @@
         ctx.fillStyle = fg;
         ctx.textAlign = "center";
         ctx.font = "11px monospace";
-        ctx.fillText(isGas ? Math.round(val).toLocaleString() : val.toFixed(1), x + barW / 2, y - 6);
+        ctx.fillText(isKwh ? Math.round(val).toLocaleString() : val.toFixed(1), x + barW / 2, y - 6);
 
         ctx.fillStyle = muted;
         ctx.fillText(c.shortLabel || c.label, x + barW / 2, H - 12);
@@ -1156,12 +1580,12 @@
         chartHits.push({
           x, y, w: barW, h: bh,
           title: c.label,
-          line1: `${state.ddType.toUpperCase()}: ${c.dd.toFixed(1)}`,
+          line1: `${state.ddType.toUpperCase()}: ${c.dd.toFixed(1)} · HP: ${Math.round(c.estHpElec).toLocaleString()} kWh`,
           line2: `Gas: ${Math.round(c.estTotal).toLocaleString()} kWh (${diffKwh >= 0 ? "+" : ""}${Math.round(diffKwh)})`
         });
       });
 
-      const refVal = isGas ? ref.estTotal : ref.dd;
+      const refVal = pickValA(ref);
       const refY = yMap(refVal);
       ctx.save();
       ctx.setLineDash([5, 4]);
@@ -1178,6 +1602,10 @@
     // Event bindings
     document.getElementById("fetchLiveBtn").addEventListener("click", fetchLiveWeather);
     document.getElementById("resetCacheBtn").addEventListener("click", resetToCache);
+    document.getElementById("fetchCompareBtn").addEventListener("click", fetchCompareWeather);
+    document.getElementById("clearCompareBtn").addEventListener("click", clearCompare);
+    document.getElementById("postcodeInput").addEventListener("keydown", e => { if (e.key === "Enter") fetchLiveWeather(); });
+    document.getElementById("comparePostcodeInput").addEventListener("keydown", e => { if (e.key === "Enter") fetchCompareWeather(); });
     document.getElementById("timescaleMode").addEventListener("change", e => {
       state.timescale = e.target.value;
       document.getElementById("monthPickerWrap").classList.toggle("hidden", state.timescale !== "single_month");
@@ -1206,27 +1634,28 @@
     document.getElementById("baseOtherKwh").addEventListener("input", e => { state.baseOtherKwh = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
     document.getElementById("gasPrice").addEventListener("input", e => { state.gasPrice = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
     document.getElementById("standingCharge").addEventListener("input", e => { state.standingCharge = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
-    document.getElementById("boilerEff").addEventListener("input", e => { state.boilerEff = Math.max(50, Math.min(100, Number(e.target.value) || 88)); saveSettings(); updateSystemCompare(); });
+    document.getElementById("boilerEff").addEventListener("input", e => { state.boilerEff = Math.max(50, Math.min(100, Number(e.target.value) || 88)); saveSettings(); render(); });
     document.getElementById("targetSystem").addEventListener("change", e => {
       state.targetSystem = e.target.value;
       const isHp = state.targetSystem === "heat_pump";
-      state.targetValue = isHp ? 3.5 : 94;
+      state.targetValue = isHp ? state.hpScop : 94;
       document.getElementById("targetParamLabel").textContent = isHp ? "Heat Pump SCOP" : "New Boiler Eff. (%)";
       document.getElementById("targetValue").value = state.targetValue;
       document.getElementById("targetValue").step = isHp ? "0.1" : "1";
       document.getElementById("elecPriceWrap").classList.toggle("hidden", !isHp);
       saveSettings();
-      updateSystemCompare();
+      render();
     });
     document.getElementById("targetValue").addEventListener("input", e => {
       const val = Number(e.target.value);
       if (Number.isFinite(val) && val > 0) {
         state.targetValue = val;
+        if (state.targetSystem === "heat_pump" && val >= 1) state.hpScop = val;
         saveSettings();
-        updateSystemCompare();
+        render();
       }
     });
-    document.getElementById("elecPrice").addEventListener("input", e => { state.elecPrice = Math.max(0, Number(e.target.value) || 0); saveSettings(); updateSystemCompare(); });
+    document.getElementById("elecPrice").addEventListener("input", e => { state.elecPrice = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
 
     document.getElementById("mainTableBody").addEventListener("input", e => {
       if (!e.target.classList.contains("actual-gas-input")) return;
@@ -1323,6 +1752,12 @@
 
     document.getElementById("exportMatrixCsvBtn").addEventListener("click", () => {
       downloadCsv(lastMatrixRows, `degree_days_matrix_${state.ddType}_${state.baseTemp}C.csv`);
+    });
+
+    document.getElementById("exportCompareCsvBtn").addEventListener("click", () => {
+      const a = (LOC_A.shortName || "locA").replace(/[^a-zA-Z0-9_-]/g, "");
+      const b = (LOC_B?.shortName || "locB").replace(/[^a-zA-Z0-9_-]/g, "");
+      downloadCsv(lastCompareExportRows, `degree_days_compare_${a}_vs_${b}_${state.baseTemp}C.csv`);
     });
 
     document.getElementById("exportChartPngBtn").addEventListener("click", () => {

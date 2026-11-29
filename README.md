@@ -15,9 +15,10 @@ A self-contained, single-file browser web application for calculating **Heating 
   - Single Month Across Years
   - Custom Date Range (with daily temperature line chart)
 - **Gas Bill & Standing Charge Model:** Adjust base temperature (`5–30 °C`, default `15.5 °C`), HDD/CDD mode, daily formula (`24h Mean` or `(Max + Min) / 2`), base year, annual heating & cooking/water kWh, unit price (`p/kWh`), and daily standing charge (`p/day`).
-- **Boiler vs. Heat Pump Comparison:** Compare your current boiler efficiency against a boiler upgrade or heat pump (SCOP) using your gas and electricity tariffs.
+- **Two-Postcode Comparison (A vs. B):** Enter two UK postcodes to compare degree days, mean temperature, elevation, **gas heating difference (kWh & £)**, and **heat pump electricity difference (kWh & £)** side-by-side with paired charts and CSV export.
+- **Boiler vs. Heat Pump Comparison:** Compare your current boiler efficiency against a boiler upgrade or heat pump (SCOP) using your gas and electricity tariffs, and switch the chart between **Degree Days**, **Est. Gas (kWh)**, and **Heat Pump (kWh)**.
 - **Actual vs. Model Efficiency Tracker:** Enter actual gas meter readings per period to see weather-normalised efficiency (`kWh / DD`) and percentage variance against expected usage.
-- **Saved Settings, Light/Dark Theme & Exports:** Persists settings and actuals locally in `localStorage`, supports automatic/manual Light & Dark themes, and exports Period Breakdown CSV, Monthly Matrix CSV, and Chart PNG images.
+- **Installable PWA, Saved Settings, Light/Dark Theme & Exports:** Installable on Chromebook/desktop/mobile with custom icons and offline Service Worker, persists settings locally in `localStorage`, supports Light & Dark themes, and exports Period, Comparison, and Monthly Matrix CSVs plus Chart PNG images.
 
 ## Quick Start
 

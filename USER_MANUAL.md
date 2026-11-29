@@ -38,16 +38,17 @@ The dashboard loads immediately using the **Built-in Cache** UK sample dataset. 
 
 ---
 
-### 3.2 Live Data Source Bar
-Poll historical daily temperatures for any UK location:
+### 3.2 Live Data Source & Two-Postcode Comparison Bar
+Poll historical daily temperatures for any UK location, or compare two UK postcodes side-by-side:
 
 | Control | Default | Description |
 | :--- | :--- | :--- |
-| **UK Postcode** | *(empty)* | Any valid UK postcode (e.g., `SW1A 1AA`; spaces are handled automatically). Resolved to latitude/longitude via `api.postcodes.io`. |
+| **UK Postcode (Location A)** | *(empty)* | Primary UK postcode (e.g., `SW1A 1AA`; spaces handled automatically). Resolved to latitude/longitude via `api.postcodes.io`. |
 | **Poll From Date** | `2021-01-01` | Start date of the historical archive request (earliest supported: `1950-01-01`). |
 | **Poll To Date** | *(5 days ago)* | Automatically defaults to 5 days before today to match Open-Meteo historical archive finalisation. |
-| **Fetch Live Weather Data** | — | Queries Postcodes.io and Open-Meteo Archive (`Europe/London` timezone) and refreshes all charts and tables. |
-| **Reset Cache** | — | Restores the built-in UK sample dataset immediately. |
+| **Fetch Live Weather Data** | — | Queries Postcodes.io and Open-Meteo Archive (`Europe/London` timezone) for Location A (and Location B if entered) and refreshes all charts and tables. |
+| **Reset Cache** | — | Restores the built-in UK sample dataset for Location A. |
+| **Compare Postcode (Location B)** | *(empty)* | Optional second UK postcode. Click **Compare Postcodes (A vs B)** to compare degree days, gas heating (kWh & £), and heat pump electricity (kWh & £) side-by-side for the same home thermal profile. Click **Clear B** to return to single-location mode. |
 
 ---
 
@@ -99,21 +100,27 @@ Estimates annual base-year heating energy and running cost when moving from your
 
 ## 4. Understanding the Outputs
 
-### 4.1 KPI Summary Cards
+### 4.1 Two-Postcode Comparison Panel (When Location B Is Loaded)
+Appears automatically when a second postcode is compared, applying your home's calibrated heating intensity (`kWh / DD`) from Location A to Location B's matched weather dates:
+- **4 Comparison KPI Cards:** Degree Days difference (`B vs A`) & mean temperature difference, **Gas Heating Diff** (`kWh` & `£`), **Heat Pump Diff** (`kWh elec` & `£` at your SCOP and electricity price), and side-by-side **Heating Cost (`A → B`)** for both Gas and Heat Pump.
+- **Side-by-Side Period Table:** Shows matched periods for Location A vs. Location B with DD difference, Gas difference (`kWh & £`), and Heat Pump difference (`kWh & £`).
+- **Export Comparison CSV:** Downloads `degree_days_compare_<A>_vs_<B>_<baseTemp>C.csv`.
+
+### 4.2 KPI Summary Cards
 - **Multi-Period Modes:** Displays **Base** (DD, total kWh & bill), **Peak** (DD, total kWh & bill), **Latest** (heating kWh & % vs. base), and **Net Extra vs Base** (cumulative kWh & £ across non-base periods).
 - **Custom Date Range Mode:** Displays **Selected Days** (total & active DD days), **Total HDD/CDD** (with mean °C), **Est. Heating Gas**, and **Est. Total Bill** (including standing charge).
 
-### 4.2 Interactive Chart & PNG Export
-- **Multi-Period Bar Chart:** Plots each period as a bar with a dashed baseline; toggle between **Degree Days** and **Est. Gas (kWh)** and hover any bar for details.
-- **Custom Date Range Line Chart:** Plots daily temperature against a dashed Base Temperature line with daily hover tooltips.
+### 4.3 Interactive Chart & PNG Export
+- **Multi-Period Bar Chart:** Toggle between **Degree Days**, **Est. Gas (kWh)**, and **Heat Pump (kWh)**. In single-location mode, bars are compared against a dashed baseline; when Location B is loaded, **paired side-by-side bars** compare Location A (blue) vs. Location B (amber) with hover tooltips for both.
+- **Custom Date Range Line Chart:** Plots daily temperature against a dashed Base Temperature line (and overlays Location B's daily temperature when comparing two postcodes).
 - **Save PNG:** Downloads the current chart rendered on a solid theme background as `degree_days_chart_<timescale>_<baseTemp>C.png`.
 
-### 4.3 Period Breakdown & Actuals Tracker
+### 4.4 Period Breakdown & Actuals Tracker
 Shows each period's days, mean temperature, degree days, estimated heating gas, total gas, **Est. Bill (£)** (unit cost + standing charge), and variance vs. base.
 - **Actual Gas (kWh):** Enter your actual metered gas usage for any period (saved automatically in `localStorage`).
 - **Actual vs Model:** Instantly shows your percentage variance vs. the weather-adjusted model and your actual weather-normalised efficiency (`kWh / DD`, excluding baseload). Negative percentages (green) indicate better-than-expected efficiency.
 
-### 4.4 Monthly Degree Days Matrix & Matrix CSV Export
+### 4.5 Monthly Degree Days Matrix & Matrix CSV Export
 Displays a 12-month (`Jan`–`Dec`) × all-available-years grid with a **Total** row (partial years marked `*`). Click **Export Matrix CSV** to download `degree_days_matrix_<ddType>_<baseTemp>C.csv`.
 
 ---
@@ -126,6 +133,7 @@ Displays a 12-month (`Jan`–`Dec`) × all-available-years grid with a **Total**
 - **Estimated Heating & Baseload Gas:** $\text{Heating} = \text{DD}_{\text{period}} \times \text{Intensity}$; $\text{Baseload} = \text{Cooking/Water} \times (\text{Days}/365)$.
 - **Estimated Bill (£):** $\text{Bill} = (\text{Total Gas} \times \text{Gas Price} + \text{Days} \times \text{Standing Charge}) / 100$.
 - **Boiler vs. Heat Pump:** $\text{Useful Heat} = \text{Base Heating} \times (\text{Boiler Eff.} / 100)$; Heat Pump Electricity $= \text{Useful Heat} / \text{SCOP}$; New Boiler Gas $= \text{Useful Heat} / (\text{New Eff.} / 100)$.
+- **Two-Postcode Comparison:** Uses the building's calibrated $\text{Intensity}$ from Location A across matched dates in Location B: $\Delta\text{Gas} = (\text{DD}_B - \text{DD}_A) \times \text{Intensity}$, $\Delta\text{Heat Pump Elec} = \Delta\text{Gas} \times (\text{Boiler Eff.} / 100) / \text{SCOP}$.
 - **Weather-Normalised Actual Intensity:** $\max(0, \text{Actual Gas} - \text{Baseload}) / \text{DD}_{\text{period}}$.
 
 ---
@@ -133,6 +141,7 @@ Displays a 12-month (`Jan`–`Dec`) × all-available-years grid with a **Total**
 ## 6. Exporting Data
 
 - **Period Breakdown CSV (`Export CSV`):** Downloads `degree_days_<timescale>_<baseTemp>C.csv` with 15 columns: `Period`, `Days`, `MeanTempC`, `DegreeDays`, `HeatingKwh`, `BaseloadKwh`, `TotalGasKwh`, `StandingChargeGBP`, `EstBillGBP`, `ExtraVsBaseKwh`, `ExtraVsBasePct`, `ExtraCostGBP`, `ActualGasKwh`, `ActualVsModelPct`, `ActualKwhPerDD`.
+- **Two-Postcode Comparison CSV (`Export Comparison CSV`):** Downloads `degree_days_compare_<A>_vs_<B>_<baseTemp>C.csv` with matched days, temperatures, degree days, gas heating, heat pump electricity, and cost differences.
 - **Monthly Matrix CSV (`Export Matrix CSV`):** Downloads `degree_days_matrix_<ddType>_<baseTemp>C.csv`.
 - **Chart Image (`Save PNG`):** Downloads `degree_days_chart_<timescale>_<baseTemp>C.png`.
 
