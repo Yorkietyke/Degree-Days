@@ -370,7 +370,7 @@
           </label>
           <label class="block text-xs text-[var(--muted-foreground)]">
             Gas Price (p/kWh)
-            <input id="gasPrice" type="number" min="0" step="0.1" value="6.24" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2 py-1.5 text-xs font-mono" />
+            <input id="gasPrice" type="number" min="0" step="0.1" value="6.95" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2 py-1.5 text-xs font-mono" />
           </label>
           <label class="block text-xs text-[var(--muted-foreground)]">
             Base Heating (kWh/yr)
@@ -414,7 +414,7 @@
         </label>
         <label id="elecPriceWrap" class="block text-xs text-[var(--muted-foreground)]">
           Electricity Price (p/kWh)
-          <input id="elecPrice" type="number" min="0" step="0.1" value="24.5" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
+          <input id="elecPrice" type="number" min="0" step="0.1" value="23.15" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
         </label>
       </div>
     </section>
@@ -536,13 +536,13 @@
       baseYear: 2022,
       baseHeatingKwh: 12000,
       baseOtherKwh: 2000,
-      gasPrice: 6.24,
+      gasPrice: 6.95,
       standingCharge: 31.65,
       boilerEff: 88,
       targetSystem: "heat_pump",
       targetValue: 3.5,
       hpScop: 3.5,
-      elecPrice: 24.5,
+      elecPrice: 23.15,
       chartMetric: "dd",
       actuals: {}
     };
@@ -550,10 +550,10 @@
     const state = { ...DEFAULT_STATE, actuals: Object.create(null) };
 
     function setDefaultPollEndDate() {
-      const dt = new Date(Date.now() - 5 * MS_PER_DAY);
-      const y = dt.getUTCFullYear();
-      const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
-      const d = String(dt.getUTCDate()).padStart(2, "0");
+      const dt = new Date();
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const d = String(dt.getDate()).padStart(2, "0");
       document.getElementById("pollEndDate").value = `${y}-${m}-${d}`;
     }
 
