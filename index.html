@@ -1364,11 +1364,12 @@
       ctx.clearRect(0, 0, W, H);
       chartHits = [];
 
-      const pad = { top: 20, right: 20, bottom: 36, left: 56 };
+      const isCustom = state.timescale === "custom";
+      const pad = { top: 20, right: 20, bottom: isCustom ? 36 : 16, left: 56 };
       const cw = W - pad.left - pad.right;
       const ch = H - pad.top - pad.bottom;
 
-      if (state.timescale === "custom") {
+      if (isCustom) {
         document.getElementById("chartMetricToggle").classList.add("hidden");
         const days = computed[0].daysArr;
         document.getElementById("chartTitle").textContent = hasCompare
@@ -1473,8 +1474,8 @@
         ? `${metricTitle} — ${LOC_A.shortName} vs ${LOC_B.shortName}`
         : metricTitle;
       document.getElementById("chartSubtitle").textContent = hasCompare
-        ? `Paired bars compare ${LOC_A.shortName} vs ${LOC_B.shortName}`
-        : `Dashed line = ${ref.label} baseline`;
+        ? `Paired bars compare ${LOC_A.shortName} vs ${LOC_B.shortName} · Hover a column for details`
+        : `Dashed line = ${ref.label} baseline · Hover a column for details`;
 
       const pickValA = c => metric === "gas" ? c.estTotal : metric === "hp" ? c.estHpElec : c.dd;
       const pickValPaired = (p, side) => {
@@ -1486,7 +1487,7 @@
       const allVals = hasCompare
         ? pairedCompare.flatMap(p => [pickValPaired(p, "A"), pickValPaired(p, "B")])
         : computed.map(pickValA);
-      const maxVal = Math.max(...allVals, 1) * 1.14;
+      const maxVal = Math.max(...allVals, 1) * 1.08;
       const yMap = v => pad.top + ch - (v / maxVal) * ch;
 
       ctx.strokeStyle = border;
@@ -1507,7 +1508,7 @@
       if (hasCompare) {
         const slotW = cw / pairedCompare.length;
         const gap = Math.min(6, slotW * 0.08);
-        const barW = Math.min(34, (slotW * 0.72 - gap) / 2);
+        const barW = Math.max(2, Math.min(34, (slotW * 0.72 - gap) / 2));
         pairedCompare.forEach((p, i) => {
           const valA = pickValPaired(p, "A");
           const valB = pickValPaired(p, "B");
@@ -1529,16 +1530,6 @@
           ctx.roundRect(xB, yB, barW, bhB, [4, 4, 0, 0]);
           ctx.fill();
 
-          ctx.fillStyle = fg;
-          ctx.textAlign = "center";
-          ctx.font = "10px monospace";
-          ctx.fillText(isKwh ? Math.round(valA).toLocaleString() : valA.toFixed(0), xA + barW / 2, yA - 5);
-          ctx.fillText(isKwh ? Math.round(valB).toLocaleString() : valB.toFixed(0), xB + barW / 2, yB - 5);
-
-          ctx.fillStyle = muted;
-          ctx.font = "11px monospace";
-          ctx.fillText(p.shortLabel, xA + groupW / 2, H - 12);
-
           chartHits.push({
             x: xA, y: yA, w: barW, h: bhA,
             title: `${p.label} — ${LOC_A.shortName}`,
@@ -1556,7 +1547,7 @@
       }
 
       const slotW = cw / computed.length;
-      const barW = Math.min(54, slotW * 0.58);
+      const barW = Math.max(2, Math.min(54, slotW * 0.58));
       computed.forEach((c, i) => {
         const val = pickValA(c);
         const x = pad.left + i * slotW + (slotW - barW) / 2;
@@ -1567,14 +1558,6 @@
         ctx.beginPath();
         ctx.roundRect(x, y, barW, bh, [5, 5, 0, 0]);
         ctx.fill();
-
-        ctx.fillStyle = fg;
-        ctx.textAlign = "center";
-        ctx.font = "11px monospace";
-        ctx.fillText(isKwh ? Math.round(val).toLocaleString() : val.toFixed(1), x + barW / 2, y - 6);
-
-        ctx.fillStyle = muted;
-        ctx.fillText(c.shortLabel || c.label, x + barW / 2, H - 12);
 
         const diffKwh = c.estHeat - ref.estHeat;
         chartHits.push({
