@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.postcodes.io https://archive-api.open-meteo.com; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.postcodes.io https://archive-api.open-meteo.com https://api.open-meteo.com; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';" />
   <title>UK Degree Days &amp; Gas Estimator</title>
   <meta name="description" content="Calculate UK Heating and Cooling Degree Days (HDD/CDD), estimate weather-adjusted gas bills, compare boilers vs. heat pumps, and track weather-normalised heating efficiency for any UK postcode." />
   <meta name="theme-color" content="#0f172a" />
@@ -92,6 +92,8 @@
     .w-24 { width: 6rem; }
     .w-2\.5 { width: 0.625rem; }
     .h-2\.5 { height: 0.625rem; }
+    .w-4 { width: 1rem; }
+    .h-0\.5 { height: 2px; }
     .h-72 { height: 18rem; }
     .h-full { height: 100%; }
     .block { display: block; }
@@ -108,10 +110,12 @@
     .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
     .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .col-span-2 { grid-column: span 2 / span 2; }
+    .gap-1\.5 { gap: 0.375rem; }
     .gap-2 { gap: 0.5rem; }
     .gap-2\.5 { gap: 0.625rem; }
     .gap-3 { gap: 0.75rem; }
     .gap-4 { gap: 1rem; }
+    .select-none { user-select: none; }
     .hidden { display: none !important; }
     .relative { position: relative; }
     .absolute { position: absolute; }
@@ -396,7 +400,17 @@
         </div>
         <span id="systemCompareSummary" class="text-xs font-mono text-[var(--foreground)]"></span>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <label class="block text-xs text-[var(--muted-foreground)]">
+          UK Tariff Preset
+          <select id="tariffPreset" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs">
+            <option value="custom">Custom (Current Inputs)</option>
+            <option value="ofgem_cap">Ofgem Standard (6.95p / 23.15p)</option>
+            <option value="hp_cosy">Heat Pump / Cosy Blended (6.95p / 17.50p)</option>
+            <option value="e7_offpeak">Off-Peak / E7 Blended (6.95p / 19.00p)</option>
+            <option value="low_fixed">Low Fixed / Agile Blended (6.20p / 16.00p)</option>
+          </select>
+        </label>
         <label class="block text-xs text-[var(--muted-foreground)]">
           Current Boiler Eff. (%)
           <input id="boilerEff" type="number" min="50" max="100" step="1" value="88" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
@@ -416,6 +430,13 @@
           Electricity Price (p/kWh)
           <input id="elecPrice" type="number" min="0" step="0.1" value="23.15" class="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
         </label>
+      </div>
+      <div id="removeGasStandingWrap" class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
+        <label class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+          <input id="removeGasStanding" type="checkbox" checked class="accent-[var(--primary)] cursor-pointer" />
+          <span>Include gas standing charge saving (when disconnecting gas meter for a heat pump)</span>
+        </label>
+        <span id="standingChargeSavingNote" class="text-xs font-mono text-[var(--success)]"></span>
       </div>
     </section>
 
@@ -444,6 +465,43 @@
     <!-- KPI Summary Cards -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="kpiGrid"></section>
 
+    <!-- 7-14 Day Weather Forecast & Upcoming Heating Cost -->
+    <section id="forecastSection" class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="forecastTitle" class="text-sm font-semibold text-[var(--foreground)]">Upcoming Heating Forecast (Open-Meteo)</h2>
+          <p id="forecastStatus" class="text-xs text-[var(--muted-foreground)]">Enter a UK postcode in Location A and click Fetch Forecast to project your next 7–14 days of heating cost.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="forecastDaysToggle" class="flex rounded-lg border border-[var(--border)] overflow-hidden text-xs">
+            <button data-days="7" class="forecast-days-btn px-2.5 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">7 Days</button>
+            <button data-days="14" class="forecast-days-btn px-2.5 py-1 bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">14 Days</button>
+          </div>
+          <button id="fetchForecastBtn" class="px-3 py-1 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+            Fetch Forecast
+          </button>
+        </div>
+      </div>
+      <div id="forecastBody" class="hidden p-4 space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="forecastKpiGrid"></div>
+        <div class="overflow-x-auto border border-[var(--border)] rounded-lg">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-[var(--background)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+              <tr>
+                <th class="px-3 py-2 font-medium">Date</th>
+                <th class="px-3 py-2 font-medium text-right">Min / Mean / Max (°C)</th>
+                <th class="px-3 py-2 font-medium text-right">Degree Days</th>
+                <th class="px-3 py-2 font-medium text-right">Est. Gas (kWh)</th>
+                <th class="px-3 py-2 font-medium text-right">Est. Gas Cost</th>
+                <th class="px-3 py-2 font-medium text-right">Heat Pump (kWh / £)</th>
+              </tr>
+            </thead>
+            <tbody id="forecastTableBody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- Chart Section -->
     <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -454,7 +512,11 @@
             <div id="chartLegend" class="hidden flex items-center gap-3 text-xs text-[var(--muted-foreground)]"></div>
           </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <label id="trendToggleWrap" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+            <input id="showTrendLine" type="checkbox" checked class="accent-[var(--primary)] cursor-pointer" />
+            <span>Trend Line</span>
+          </label>
           <div id="chartMetricToggle" class="flex rounded-lg border border-[var(--border)] overflow-hidden text-xs">
             <button data-metric="dd" class="chart-metric-btn px-3 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Degree Days</button>
             <button data-metric="gas" class="chart-metric-btn px-3 py-1 bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Est. Gas (kWh)</button>
@@ -469,6 +531,7 @@
         <canvas id="mainChart" class="w-full h-full"></canvas>
         <div id="chartTooltip" class="hidden pointer-events-none absolute z-10 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs shadow-lg"></div>
       </div>
+      <div id="climateStatsBar" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-[var(--border)]"></div>
     </section>
 
     <!-- Main Comparison Table -->
@@ -519,10 +582,19 @@
     let DAYS = [];
     let AVAILABLE_YEARS = [];
     let FULL_YEARS = [];
-    let LOC_A = { name: "UK Sample", shortName: "Sample", postcode: "", elevation: null };
+    let LOC_A = { name: "UK Sample", shortName: "Sample", postcode: "", elevation: null, latitude: null, longitude: null };
     let DAYS_B = [];
     let DAYS_B_MAP = new Map();
     let LOC_B = null;
+    let FORECAST_DAYS = [];
+    let FORECAST_LOC = null;
+
+    const TARIFF_PRESETS = {
+      ofgem_cap: { gasPrice: 6.95, elecPrice: 23.15, standingCharge: 31.65 },
+      hp_cosy: { gasPrice: 6.95, elecPrice: 17.5, standingCharge: 31.65 },
+      e7_offpeak: { gasPrice: 6.95, elecPrice: 19.0, standingCharge: 31.65 },
+      low_fixed: { gasPrice: 6.2, elecPrice: 16.0, standingCharge: 29.5 }
+    };
 
     const SETTINGS_KEY = "dd_settings_v1";
     const DEFAULT_STATE = {
@@ -543,6 +615,9 @@
       targetValue: 3.5,
       hpScop: 3.5,
       elecPrice: 23.15,
+      removeGasStanding: true,
+      showTrendLine: true,
+      forecastDays: 7,
       chartMetric: "dd",
       actuals: {}
     };
@@ -555,6 +630,19 @@
       const m = String(dt.getMonth() + 1).padStart(2, "0");
       const d = String(dt.getDate()).padStart(2, "0");
       document.getElementById("pollEndDate").value = `${y}-${m}-${d}`;
+    }
+
+    function detectTariffPreset() {
+      for (const [key, p] of Object.entries(TARIFF_PRESETS)) {
+        if (
+          Math.abs(state.gasPrice - p.gasPrice) < 0.005 &&
+          Math.abs(state.elecPrice - p.elecPrice) < 0.005 &&
+          Math.abs(state.standingCharge - p.standingCharge) < 0.005
+        ) {
+          return key;
+        }
+      }
+      return "custom";
     }
 
     function saveSettings() {
@@ -573,6 +661,9 @@
           targetValue: state.targetValue,
           hpScop: state.hpScop,
           elecPrice: state.elecPrice,
+          removeGasStanding: state.removeGasStanding,
+          showTrendLine: state.showTrendLine,
+          forecastDays: state.forecastDays,
           actuals: state.actuals
         };
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(toSave));
@@ -599,6 +690,9 @@
         if (Number.isFinite(parsed.hpScop) && parsed.hpScop >= 1) state.hpScop = parsed.hpScop;
         else if (state.targetSystem === "heat_pump" && state.targetValue >= 1) state.hpScop = state.targetValue;
         if (Number.isFinite(parsed.elecPrice) && parsed.elecPrice >= 0) state.elecPrice = parsed.elecPrice;
+        if (typeof parsed.removeGasStanding === "boolean") state.removeGasStanding = parsed.removeGasStanding;
+        if (typeof parsed.showTrendLine === "boolean") state.showTrendLine = parsed.showTrendLine;
+        if (parsed.forecastDays === 7 || parsed.forecastDays === 14) state.forecastDays = parsed.forecastDays;
         if (parsed.actuals && typeof parsed.actuals === "object" && !Array.isArray(parsed.actuals)) {
           const clean = Object.create(null);
           for (const [k, v] of Object.entries(parsed.actuals)) {
@@ -623,9 +717,19 @@
       document.getElementById("targetSystem").value = state.targetSystem;
       document.getElementById("targetValue").value = state.targetValue;
       document.getElementById("elecPrice").value = state.elecPrice;
+      document.getElementById("tariffPreset").value = detectTariffPreset();
+      document.getElementById("removeGasStanding").checked = state.removeGasStanding;
+      document.getElementById("showTrendLine").checked = state.showTrendLine;
       const isHp = state.targetSystem === "heat_pump";
       document.getElementById("targetParamLabel").textContent = isHp ? "Heat Pump SCOP" : "New Boiler Eff. (%)";
       document.getElementById("elecPriceWrap").classList.toggle("hidden", !isHp);
+      document.getElementById("removeGasStandingWrap").classList.toggle("hidden", !isHp);
+      document.querySelectorAll(".forecast-days-btn").forEach(b => {
+        const active = Number(b.dataset.days) === state.forecastDays;
+        b.className = active
+          ? "forecast-days-btn px-2.5 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer"
+          : "forecast-days-btn px-2.5 py-1 bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer";
+      });
     }
 
     function buildDaysFromTuples(tuples, startUtc) {
@@ -751,8 +855,81 @@
         longitude,
         elevation,
         subtitle: `${placeName} (${postcode}) · ${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E · Elevation ${elevation ?? "?"} m · ${validDays[0].iso} to ${validDays[validDays.length - 1].iso} (${validDays.length.toLocaleString()} days)`,
-        loc: { name: `${placeName} (${postcode})`, shortName: postcode, postcode, elevation }
+        loc: { name: `${placeName} (${postcode})`, shortName: postcode, postcode, elevation, latitude, longitude }
       };
+    }
+
+    async function fetchForecastWeather(silent = false) {
+      const btn = document.getElementById("fetchForecastBtn");
+      const status = document.getElementById("forecastStatus");
+      const rawPostcode = document.getElementById("postcodeInput").value.trim();
+
+      let lat = LOC_A.latitude;
+      let lon = LOC_A.longitude;
+      let label = LOC_A.name;
+      let postcode = LOC_A.postcode;
+
+      const typedNorm = rawPostcode.replace(/\s+/g, "").toUpperCase();
+      const loadedNorm = (postcode || "").replace(/\s+/g, "").toUpperCase();
+      const needResolve = !Number.isFinite(lat) || !Number.isFinite(lon) || (typedNorm && typedNorm !== loadedNorm);
+
+      if (needResolve && !rawPostcode) {
+        if (!silent) status.textContent = "Please enter a UK postcode in Location A first.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Loading...";
+
+      try {
+        if (needResolve) {
+          status.textContent = `Resolving ${rawPostcode.toUpperCase()}...`;
+          const pcClean = encodeURIComponent(rawPostcode.replace(/\s+/g, ""));
+          const pcRes = await fetch(`https://api.postcodes.io/postcodes/${pcClean}`);
+          if (!pcRes.ok) throw new Error(`Postcode lookup failed (${pcRes.status})`);
+          const pcJson = await pcRes.json();
+          if (pcJson.status !== 200 || !pcJson.result) throw new Error(`Invalid UK postcode (${rawPostcode.toUpperCase()})`);
+          lat = pcJson.result.latitude;
+          lon = pcJson.result.longitude;
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error("Invalid coordinates");
+          postcode = pcJson.result.postcode;
+          const placeName = pcJson.result.parish || pcJson.result.admin_district || postcode;
+          label = `${placeName} (${postcode})`;
+        }
+
+        status.textContent = `Fetching 14-day Open-Meteo forecast for ${label}...`;
+        const fcUrl = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&daily=temperature_2m_mean,temperature_2m_min,temperature_2m_max&forecast_days=14&timezone=Europe/London`;
+        const fcRes = await fetch(fcUrl);
+        if (!fcRes.ok) throw new Error(`Open-Meteo forecast error (${fcRes.status})`);
+        const fcJson = await fcRes.json();
+
+        const d = fcJson.daily;
+        if (!d || !Array.isArray(d.time) || !d.time.length) throw new Error("No forecast data returned");
+
+        const validDays = [];
+        for (let i = 0; i < d.time.length; i++) {
+          const iso = d.time[i];
+          const mn = d.temperature_2m_min?.[i];
+          const mx = d.temperature_2m_max?.[i];
+          const rawTm = d.temperature_2m_mean?.[i];
+          if (typeof iso !== "string" || !ISO_DATE_RE.test(iso)) continue;
+          if (!Number.isFinite(mn) || !Number.isFinite(mx)) continue;
+          const tmid = (mn + mx) / 2;
+          const tmean = Number.isFinite(rawTm) ? rawTm : tmid;
+          const [y, m, day] = iso.split("-").map(Number);
+          validDays.push({ iso, y, m: m - 1, d: day, mmdd: iso.slice(5), tmean, tmin: mn, tmax: mx, tmid });
+        }
+        if (!validDays.length) throw new Error("Forecast returned missing values");
+
+        FORECAST_DAYS = validDays;
+        FORECAST_LOC = { name: label, postcode, latitude: lat, longitude: lon };
+        render();
+      } catch (err) {
+        status.textContent = `Forecast failed: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Fetch Forecast";
+      }
     }
 
     function setCompareDataset(result) {
@@ -808,6 +985,7 @@
         }
         loadDataset(resA.days, { badge: "Live API", subtitle: resA.subtitle, loc: resA.loc });
         status.textContent = `Synced ${resA.days.length.toLocaleString()} days live.`;
+        fetchForecastWeather(true);
       } catch (err) {
         status.textContent = `Live fetch blocked/failed: ${err.message}. (If viewing in a sandboxed preview, download & open in browser for live polling.)`;
       } finally {
@@ -972,16 +1150,25 @@
 
     function updateSystemCompare() {
       const el = document.getElementById("systemCompareSummary");
+      const scNoteEl = document.getElementById("standingChargeSavingNote");
       const eff = Math.max(50, Math.min(100, state.boilerEff)) / 100;
       const usefulHeatKwh = state.baseHeatingKwh * eff;
       const currentCost = (state.baseHeatingKwh * state.gasPrice) / 100;
+      const gasStandingYr = (state.standingCharge * 365) / 100;
+
       if (state.targetSystem === "heat_pump") {
         const scop = Math.max(1, state.targetValue);
         const hpElecKwh = usefulHeatKwh / scop;
         const hpCost = (hpElecKwh * state.elecPrice) / 100;
-        const diff = currentCost - hpCost;
-        const label = diff >= 0 ? `Save £${diff.toFixed(0)}/yr` : `+£${Math.abs(diff).toFixed(0)}/yr`;
-        el.textContent = `Base Heating: ${Math.round(state.baseHeatingKwh).toLocaleString()} kWh gas (£${currentCost.toFixed(0)}) → ${Math.round(hpElecKwh).toLocaleString()} kWh elec (£${hpCost.toFixed(0)}) · ${label}`;
+        const fuelDiff = currentCost - hpCost;
+        const scSaving = state.removeGasStanding ? gasStandingYr : 0;
+        const totalDiff = fuelDiff + scSaving;
+        const label = totalDiff >= 0 ? `Save £${totalDiff.toFixed(0)}/yr` : `+£${Math.abs(totalDiff).toFixed(0)}/yr`;
+        const scSuffix = state.removeGasStanding && gasStandingYr > 0 ? ` (incl. £${gasStandingYr.toFixed(0)} gas SC)` : "";
+        el.textContent = `Base Heating: ${Math.round(state.baseHeatingKwh).toLocaleString()} kWh gas (£${currentCost.toFixed(0)}) → ${Math.round(hpElecKwh).toLocaleString()} kWh elec (£${hpCost.toFixed(0)}) · ${label}${scSuffix}`;
+        scNoteEl.textContent = state.removeGasStanding
+          ? `+£${gasStandingYr.toFixed(0)}/yr saved from removing gas standing charge (${state.standingCharge}p/day)`
+          : `Gas standing charge (£${gasStandingYr.toFixed(0)}/yr) excluded`;
       } else {
         const targetEff = Math.max(50, Math.min(100, state.targetValue)) / 100;
         const newGasKwh = usefulHeatKwh / targetEff;
@@ -989,7 +1176,77 @@
         const diff = currentCost - newCost;
         const label = diff >= 0 ? `Save £${diff.toFixed(0)}/yr` : `+£${Math.abs(diff).toFixed(0)}/yr`;
         el.textContent = `Base Heating: ${Math.round(state.baseHeatingKwh).toLocaleString()} kWh (£${currentCost.toFixed(0)}) → ${Math.round(newGasKwh).toLocaleString()} kWh (£${newCost.toFixed(0)}) · ${label}`;
+        scNoteEl.textContent = "";
       }
+    }
+
+    function renderForecast(intensity, boilerEffFrac, hpScop) {
+      const body = document.getElementById("forecastBody");
+      const titleEl = document.getElementById("forecastTitle");
+      const statusEl = document.getElementById("forecastStatus");
+      if (!FORECAST_DAYS.length || !FORECAST_LOC) {
+        body.classList.add("hidden");
+        return;
+      }
+
+      const slice = FORECAST_DAYS.slice(0, state.forecastDays);
+      if (!slice.length) {
+        body.classList.add("hidden");
+        return;
+      }
+
+      body.classList.remove("hidden");
+      const ddLabel = state.ddType.toUpperCase();
+      titleEl.textContent = `Upcoming ${slice.length}-Day Heating Forecast — ${FORECAST_LOC.name}`;
+      statusEl.textContent = `${slice[0].iso} to ${slice[slice.length - 1].iso} · Calibrated at ${intensity.toFixed(2)} kWh/${ddLabel} · Gas ${state.gasPrice}p + ${state.standingCharge}p/day SC · HP SCOP ${hpScop.toFixed(1)} @ ${state.elecPrice}p`;
+
+      let totalDd = 0, totalTemp = 0, totalGasHeat = 0, totalGasBase = 0, totalHpElec = 0;
+      let peakDay = null;
+      const dailyBase = state.baseOtherKwh / 365;
+      const dailySc = state.standingCharge / 100;
+
+      const rows = slice.map(d => {
+        const dd = calcDayDD(d);
+        const tVal = state.ddMethod === "mean" ? d.tmean : d.tmid;
+        const gasHeat = dd * intensity;
+        const gasTotal = gasHeat + dailyBase;
+        const gasCost = (gasTotal * state.gasPrice) / 100 + dailySc;
+        const hpElec = (gasHeat * boilerEffFrac) / hpScop;
+        const hpCost = (hpElec * state.elecPrice) / 100;
+
+        totalDd += dd;
+        totalTemp += tVal;
+        totalGasHeat += gasHeat;
+        totalGasBase += dailyBase;
+        totalHpElec += hpElec;
+        if (!peakDay || dd > peakDay.dd) peakDay = { iso: d.iso, dd, tmin: d.tmin, tmean: tVal, gasTotal };
+
+        return { d, dd, tVal, gasHeat, gasTotal, gasCost, hpElec, hpCost };
+      });
+
+      const totalGasAll = totalGasHeat + totalGasBase;
+      const totalGasSc = dailySc * slice.length;
+      const totalGasCost = (totalGasAll * state.gasPrice) / 100 + totalGasSc;
+      const totalHpCost = (totalHpElec * state.elecPrice) / 100;
+      const avgTemp = totalTemp / slice.length;
+
+      document.getElementById("forecastKpiGrid").innerHTML = `
+        ${kpiCard(`Next ${slice.length} Days ${ddLabel}`, totalDd.toFixed(1), `Avg temp: ${avgTemp.toFixed(1)} °C (Base ${state.baseTemp.toFixed(1)} °C)`)}
+        ${kpiCard("Projected Gas Bill", `£${totalGasCost.toFixed(2)}`, `${Math.round(totalGasAll).toLocaleString()} kWh (${Math.round(totalGasHeat).toLocaleString()} heat) + £${totalGasSc.toFixed(2)} SC`)}
+        ${kpiCard("Projected Heat Pump", `£${totalHpCost.toFixed(2)}`, `${Math.round(totalHpElec).toLocaleString()} kWh elec (SCOP ${hpScop.toFixed(1)} @ ${state.elecPrice}p)`)}
+        ${kpiCard(state.ddType === "hdd" ? "Coldest Forecast Day" : "Warmest Forecast Day", peakDay ? peakDay.iso : "—", peakDay ? `${peakDay.dd.toFixed(1)} ${ddLabel} · ${peakDay.tmean.toFixed(1)} °C (min ${peakDay.tmin.toFixed(1)} °C)` : "")}
+      `;
+
+      document.getElementById("forecastTableBody").innerHTML = rows.map(r => `
+        <tr class="hover:bg-[var(--background)]/60 transition">
+          <td class="px-3 py-2 font-mono font-medium text-[var(--foreground)]">${escHtml(r.d.iso)}</td>
+          <td class="px-3 py-2 text-right font-mono tabular-nums text-[var(--muted-foreground)]">${r.d.tmin.toFixed(1)} / <span class="text-[var(--foreground)] font-medium">${r.tVal.toFixed(1)}</span> / ${r.d.tmax.toFixed(1)}</td>
+          <td class="px-3 py-2 text-right font-mono tabular-nums font-semibold">${r.dd.toFixed(1)}</td>
+          <td class="px-3 py-2 text-right font-mono tabular-nums">${Math.round(r.gasTotal).toLocaleString()}</td>
+          <td class="px-3 py-2 text-right font-mono tabular-nums">£${r.gasCost.toFixed(2)}</td>
+          <td class="px-3 py-2 text-right font-mono tabular-nums">${r.hpElec.toFixed(1)} kWh (£${r.hpCost.toFixed(2)})</td>
+        </tr>
+      `).join("");
     }
 
     function renderLocationCompare(computed, intensity, boilerEffFrac, hpScop) {
@@ -1171,6 +1428,7 @@
 
       updateSystemCompare();
       const pairedCompare = renderLocationCompare(computed, intensity, boilerEffFrac, hpScop);
+      renderForecast(intensity, boilerEffFrac, hpScop);
 
       // KPI Cards
       const kpiGrid = document.getElementById("kpiGrid");
@@ -1371,6 +1629,8 @@
 
       if (isCustom) {
         document.getElementById("chartMetricToggle").classList.add("hidden");
+        document.getElementById("trendToggleWrap").classList.add("hidden");
+        renderClimateStats(computed, false);
         const days = computed[0].daysArr;
         document.getElementById("chartTitle").textContent = hasCompare
           ? `Daily Temp: ${LOC_A.shortName} vs ${LOC_B.shortName} (Base ${state.baseTemp.toFixed(1)} °C)`
@@ -1505,7 +1765,10 @@
         ctx.fillText(isKwh ? `${Math.round(v).toLocaleString()}` : v.toFixed(0), pad.left - 8, y + 4);
       }
 
+      const trendWrap = document.getElementById("trendToggleWrap");
       if (hasCompare) {
+        trendWrap.classList.add("hidden");
+        renderClimateStats(computed, false);
         const slotW = cw / pairedCompare.length;
         const gap = Math.min(6, slotW * 0.08);
         const barW = Math.max(2, Math.min(34, (slotW * 0.72 - gap) / 2));
@@ -1546,13 +1809,16 @@
         return;
       }
 
+      trendWrap.classList.toggle("hidden", computed.length < 4);
       const slotW = cw / computed.length;
       const barW = Math.max(2, Math.min(54, slotW * 0.58));
+      const barCenters = [];
       computed.forEach((c, i) => {
         const val = pickValA(c);
         const x = pad.left + i * slotW + (slotW - barW) / 2;
         const y = yMap(val);
         const bh = pad.top + ch - y;
+        barCenters.push({ cx: x + barW / 2, val });
 
         ctx.fillStyle = c === ref ? primary : c2;
         ctx.beginPath();
@@ -1580,6 +1846,110 @@
       ctx.lineTo(W - pad.right, refY);
       ctx.stroke();
       ctx.restore();
+
+      // Rolling average trend line overlay
+      if (state.showTrendLine && computed.length >= 4) {
+        const win = computed.length >= 15 ? 10 : Math.min(5, computed.length);
+        const rollingPts = barCenters.map((pt, idx) => {
+          const half = Math.floor(win / 2);
+          const s = Math.max(0, idx - half);
+          const e = Math.min(barCenters.length - 1, s + win - 1);
+          const s2 = Math.max(0, e - win + 1);
+          let sum = 0;
+          for (let j = s2; j <= e; j++) sum += barCenters[j].val;
+          return { cx: pt.cx, cy: yMap(sum / (e - s2 + 1)) };
+        });
+
+        ctx.save();
+        ctx.strokeStyle = c3;
+        ctx.lineWidth = 2.4;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        rollingPts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.cx, p.cy);
+          else ctx.lineTo(p.cx, p.cy);
+        });
+        ctx.stroke();
+        if (rollingPts.length <= 35) {
+          ctx.fillStyle = c3;
+          rollingPts.forEach(p => {
+            ctx.beginPath();
+            ctx.arc(p.cx, p.cy, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+        ctx.restore();
+
+        legendEl.classList.remove("hidden");
+        legendEl.innerHTML = `<span class="flex items-center gap-1.5"><span class="inline-block w-4 h-0.5 bg-chart-3"></span>${win}-period rolling avg</span>`;
+      }
+
+      renderClimateStats(computed, true);
+    }
+
+    function renderClimateStats(computed, show) {
+      const bar = document.getElementById("climateStatsBar");
+      if (!show || !computed || computed.length < 2) {
+        bar.classList.add("hidden");
+        bar.innerHTML = "";
+        return;
+      }
+
+      const ddLabel = state.ddType.toUpperCase();
+      const sorted = [...computed].sort((a, b) => b.dd - a.dd);
+      const peak = sorted[0];
+      const mild = sorted[sorted.length - 1];
+      const spreadDd = peak.dd - mild.dd;
+      const spreadPct = mild.dd > 0 ? (spreadDd / mild.dd) * 100 : 0;
+
+      // Ordinary least-squares linear trend across periods
+      let trendValue = "Need ≥ 4 periods";
+      let trendSub = `${computed.length} periods currently shown`;
+      if (computed.length >= 4) {
+        const n = computed.length;
+        const meanX = (n - 1) / 2;
+        const meanY = computed.reduce((a, c) => a + c.dd, 0) / n;
+        let num = 0, den = 0;
+        for (let i = 0; i < n; i++) {
+          const dx = i - meanX;
+          num += dx * (computed[i].dd - meanY);
+          den += dx * dx;
+        }
+        const slope = den > 0 ? num / den : 0;
+        const startFit = meanY - slope * meanX;
+        const endFit = meanY + slope * meanX;
+        const pctChange = startFit > 0 ? ((endFit - startFit) / startFit) * 100 : 0;
+        const perDecade = slope * 10;
+        trendValue = `${pctChange >= 0 ? "+" : ""}${pctChange.toFixed(1)}% trend`;
+        trendSub = `${slope >= 0 ? "+" : ""}${slope.toFixed(1)} ${ddLabel}/period (${perDecade >= 0 ? "+" : ""}${perDecade.toFixed(0)}/decade)`;
+      }
+
+      const highTitle = state.ddType === "hdd" ? "Coldest Period" : "Hottest Period";
+      const lowTitle = state.ddType === "hdd" ? "Mildest Period" : "Coolest Period";
+
+      bar.classList.remove("hidden");
+      bar.innerHTML = `
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">
+          <div class="text-[11px] text-[var(--muted-foreground)]">${highTitle}</div>
+          <div class="text-xs font-semibold font-mono tabular-nums text-[var(--foreground)] mt-0.5">${escHtml(peak.label)} · ${peak.dd.toFixed(1)} ${ddLabel}</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">Mean ${peak.meanTemp.toFixed(1)} °C · ${Math.round(peak.estTotal).toLocaleString()} kWh</div>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">
+          <div class="text-[11px] text-[var(--muted-foreground)]">${lowTitle}</div>
+          <div class="text-xs font-semibold font-mono tabular-nums text-[var(--foreground)] mt-0.5">${escHtml(mild.label)} · ${mild.dd.toFixed(1)} ${ddLabel}</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">Mean ${mild.meanTemp.toFixed(1)} °C · ${Math.round(mild.estTotal).toLocaleString()} kWh</div>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">
+          <div class="text-[11px] text-[var(--muted-foreground)]">Extreme Spread</div>
+          <div class="text-xs font-semibold font-mono tabular-nums text-[var(--foreground)] mt-0.5">+${spreadDd.toFixed(1)} ${ddLabel} (+${spreadPct.toFixed(1)}%)</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">${escHtml(peak.label)} vs ${escHtml(mild.label)}</div>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">
+          <div class="text-[11px] text-[var(--muted-foreground)]">Long-Term ${ddLabel} Trend</div>
+          <div class="text-xs font-semibold font-mono tabular-nums text-[var(--foreground)] mt-0.5">${escHtml(trendValue)}</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">${escHtml(trendSub)}</div>
+        </div>
+      `;
     }
 
     // Event bindings
@@ -1587,6 +1957,20 @@
     document.getElementById("resetCacheBtn").addEventListener("click", resetToCache);
     document.getElementById("fetchCompareBtn").addEventListener("click", fetchCompareWeather);
     document.getElementById("clearCompareBtn").addEventListener("click", clearCompare);
+    document.getElementById("fetchForecastBtn").addEventListener("click", () => fetchForecastWeather(false));
+    document.querySelectorAll(".forecast-days-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.forecastDays = Number(btn.dataset.days) === 14 ? 14 : 7;
+        document.querySelectorAll(".forecast-days-btn").forEach(b => {
+          const active = Number(b.dataset.days) === state.forecastDays;
+          b.className = active
+            ? "forecast-days-btn px-2.5 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer"
+            : "forecast-days-btn px-2.5 py-1 bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer";
+        });
+        saveSettings();
+        render();
+      });
+    });
     document.getElementById("postcodeInput").addEventListener("keydown", e => { if (e.key === "Enter") fetchLiveWeather(); });
     document.getElementById("comparePostcodeInput").addEventListener("keydown", e => { if (e.key === "Enter") fetchCompareWeather(); });
     document.getElementById("timescaleMode").addEventListener("change", e => {
@@ -1615,8 +1999,40 @@
     document.getElementById("baseYear").addEventListener("change", e => { state.baseYear = Number(e.target.value); saveSettings(); render(); });
     document.getElementById("baseHeatingKwh").addEventListener("input", e => { state.baseHeatingKwh = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
     document.getElementById("baseOtherKwh").addEventListener("input", e => { state.baseOtherKwh = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
-    document.getElementById("gasPrice").addEventListener("input", e => { state.gasPrice = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
-    document.getElementById("standingCharge").addEventListener("input", e => { state.standingCharge = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
+    document.getElementById("gasPrice").addEventListener("input", e => {
+      state.gasPrice = Math.max(0, Number(e.target.value) || 0);
+      document.getElementById("tariffPreset").value = detectTariffPreset();
+      saveSettings();
+      render();
+    });
+    document.getElementById("standingCharge").addEventListener("input", e => {
+      state.standingCharge = Math.max(0, Number(e.target.value) || 0);
+      document.getElementById("tariffPreset").value = detectTariffPreset();
+      saveSettings();
+      render();
+    });
+    document.getElementById("tariffPreset").addEventListener("change", e => {
+      const preset = TARIFF_PRESETS[e.target.value];
+      if (!preset) return;
+      state.gasPrice = preset.gasPrice;
+      state.elecPrice = preset.elecPrice;
+      state.standingCharge = preset.standingCharge;
+      document.getElementById("gasPrice").value = state.gasPrice;
+      document.getElementById("elecPrice").value = state.elecPrice;
+      document.getElementById("standingCharge").value = state.standingCharge;
+      saveSettings();
+      render();
+    });
+    document.getElementById("removeGasStanding").addEventListener("change", e => {
+      state.removeGasStanding = e.target.checked;
+      saveSettings();
+      render();
+    });
+    document.getElementById("showTrendLine").addEventListener("change", e => {
+      state.showTrendLine = e.target.checked;
+      saveSettings();
+      render();
+    });
     document.getElementById("boilerEff").addEventListener("input", e => { state.boilerEff = Math.max(50, Math.min(100, Number(e.target.value) || 88)); saveSettings(); render(); });
     document.getElementById("targetSystem").addEventListener("change", e => {
       state.targetSystem = e.target.value;
@@ -1626,6 +2042,7 @@
       document.getElementById("targetValue").value = state.targetValue;
       document.getElementById("targetValue").step = isHp ? "0.1" : "1";
       document.getElementById("elecPriceWrap").classList.toggle("hidden", !isHp);
+      document.getElementById("removeGasStandingWrap").classList.toggle("hidden", !isHp);
       saveSettings();
       render();
     });
@@ -1638,7 +2055,12 @@
         render();
       }
     });
-    document.getElementById("elecPrice").addEventListener("input", e => { state.elecPrice = Math.max(0, Number(e.target.value) || 0); saveSettings(); render(); });
+    document.getElementById("elecPrice").addEventListener("input", e => {
+      state.elecPrice = Math.max(0, Number(e.target.value) || 0);
+      document.getElementById("tariffPreset").value = detectTariffPreset();
+      saveSettings();
+      render();
+    });
 
     document.getElementById("mainTableBody").addEventListener("input", e => {
       if (!e.target.classList.contains("actual-gas-input")) return;
